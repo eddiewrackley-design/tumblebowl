@@ -681,6 +681,81 @@ body:not(:has(#ovMenu:not([hidden]))) .tb-chip { display: none; }
 .re-tbl td:nth-child(2) { min-width: 220px; } .re-tbl td:nth-child(2) input { width: calc(100% - 26px); } .re-lock td { opacity: .75; } .re-tag { font-size: 11px; color: #ffd25a; margin-left: 8px; }
 .re-ed td:first-child b { color: #ffd25a; } #reTeam { background: rgba(255,255,255,0.06); color: var(--chalk); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; max-width: 260px; } #reTeam option { background: #141a22; }
 @media (max-width: 700px) { .cc-look { grid-template-columns: 1fr; } .cc-roster th:nth-child(4), .cc-roster td:nth-child(4) { display: none; } }
+
+/* ---- scorebug looks: every game picks one of several network styles (Settings › Presentation › Scoreboard) ----
+   cbs: a long light bar, white team panels, a white down box   abc: a thin band in team colors, everything on one line
+   nbc: centered, logos at the outer ends, the clock in a black box between the scores   fox: two big team plates with a
+   clock-and-down tab underneath. Phones keep the standard bug. */
+@media (min-width: 1000px) {
+  .bug[data-sty="cbs"] { height: 42px; border-radius: 3px; background: #0b0d10; border-color: rgba(255,255,255,.25); }
+  .bug[data-sty="cbs"] .tm { min-width: 220px; background: linear-gradient(180deg, #ffffff, #d7d8d4); color: #15171b; border-right: 2px solid #0b0d10; box-shadow: inset 6px 0 0 var(--tc); }
+  .bug[data-sty="cbs"] .tm + .tm { background: linear-gradient(180deg, var(--tc), var(--tc2)); color: #fff; box-shadow: none; }
+  .bug[data-sty="cbs"] .tm::after { display: none; }
+  .bug[data-sty="cbs"] .tm .ab { font-size: 22px; text-shadow: none; text-transform: uppercase; }
+  .bug[data-sty="cbs"] .tm .rk, .bug[data-sty="cbs"] .tm .rec { color: inherit; opacity: .7; }
+  .bug[data-sty="cbs"] .tm .em { margin-left: 12px; }
+  .bug[data-sty="cbs"] .tm .sc { background: transparent; text-shadow: none; font-size: 30px; min-width: 46px; }
+  .bug[data-sty="cbs"] .mid { flex-direction: row; gap: 10px; background: #0b0d10; padding: 0 16px; }
+  .bug[data-sty="cbs"] .q { font: 800 16px/1 var(--f-display); color: #fff; letter-spacing: .04em; }
+  .bug[data-sty="cbs"] .clk { font-size: 26px; }
+  .bug[data-sty="cbs"] .pc { background: #0b0d10; font-size: 20px; } .bug[data-sty="cbs"] .pc small { display: none; }
+  .bug[data-sty="cbs"] .dd { background: linear-gradient(180deg, #ffffff, #dcdcd8); color: #111; min-width: 140px; align-items: center; border-radius: 0 3px 3px 0; border-left: 3px solid #0b0d10; }
+  .bug[data-sty="cbs"] .dd b { font-size: 24px; text-transform: uppercase; } .bug[data-sty="cbs"] .dd span { display: none; }
+
+  .bug[data-sty="abc"] { height: 34px; border-radius: 2px; background: #101216; border: 1px solid rgba(255,255,255,.35); }
+  .bug[data-sty="abc"] .tm { min-width: 250px; gap: 8px; background: linear-gradient(180deg, var(--tc), var(--tc2)); }
+  .bug[data-sty="abc"] .tm::after { background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 50%); }
+  .bug[data-sty="abc"] .tm .em, .bug[data-sty="abc"] .tm .em svg { width: 28px; height: 28px; }
+  .bug[data-sty="abc"] .tm .nm { flex-direction: row; align-items: center; gap: 8px; }
+  .bug[data-sty="abc"] .tm .ab { font-size: 19px; text-transform: uppercase; }
+  .bug[data-sty="abc"] .tm .rec { margin: 0; font-size: 11px; } .bug[data-sty="abc"] .tos { display: none; }
+  .bug[data-sty="abc"] .tm .sc { font-size: 24px; min-width: 40px; background: transparent; margin-left: auto; }
+  .bug[data-sty="abc"] .tm.poss .sc { box-shadow: inset 0 -3px 0 #ffd64a; }
+  .bug[data-sty="abc"] .mid { flex-direction: row; gap: 10px; background: #2b4f7c; padding: 0 14px; }
+  .bug[data-sty="abc"] .q { font: 800 15px/1 var(--f-display); color: #fff; letter-spacing: .02em; }
+  .bug[data-sty="abc"] .clk { font-size: 20px; }
+  .bug[data-sty="abc"] .pc { background: #c0262d; color: #fff; font-size: 17px; } .bug[data-sty="abc"] .pc small { display: none; }
+  .bug[data-sty="abc"] .dd { background: linear-gradient(180deg, #5a3a92, #3a2364); color: #fff; flex-direction: row; align-items: center; gap: 8px; border-radius: 0 2px 2px 0; }
+  .bug[data-sty="abc"] .dd b { font-size: 18px; text-transform: uppercase; } .bug[data-sty="abc"] .dd span { display: none; }
+
+  .bug[data-sty="nbc"] { height: 48px; background: transparent; border: 0; box-shadow: none; gap: 0; }
+  .bug[data-sty="nbc"] .tm { order: 1; min-width: 250px; border: 2px solid rgba(255,255,255,.75); border-right: 0; border-radius: 4px 0 0 4px; background: linear-gradient(180deg, var(--tc), var(--tc2)); box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+  .bug[data-sty="nbc"] .tm + .tm { order: 3; flex-direction: row-reverse; border: 2px solid rgba(255,255,255,.75); border-left: 0; border-radius: 0 4px 4px 0; }
+  .bug[data-sty="nbc"] .tm .em { margin: 0 6px; } .bug[data-sty="nbc"] .tm .em, .bug[data-sty="nbc"] .tm .em svg { width: 42px; height: 42px; }
+  .bug[data-sty="nbc"] .tm + .tm .nm { align-items: flex-end; }
+  .bug[data-sty="nbc"] .tm .ab { font-size: 20px; text-transform: uppercase; }
+  .bug[data-sty="nbc"] .tm .sc { background: transparent; font-size: 32px; min-width: 50px; margin-left: auto; }
+  .bug[data-sty="nbc"] .tm + .tm .sc { margin: 0 auto 0 0; }
+  .bug[data-sty="nbc"] .tm .ball { margin: 0 4px; }
+  .bug[data-sty="nbc"] .mid { order: 2; background: #050506; border-top: 2px solid rgba(255,255,255,.75); border-bottom: 2px solid rgba(255,255,255,.75); flex-direction: column-reverse; min-width: 92px; padding: 0 12px; }
+  .bug[data-sty="nbc"] .clk { font-size: 24px; } .bug[data-sty="nbc"] .q { font-size: 10px; color: #f0f0f0; }
+  .bug[data-sty="nbc"] .pc { order: 4; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); flex-direction: row; gap: 5px; min-width: 0; padding: 2px 10px; border-radius: 0 0 4px 4px; font-size: 13px; background: #050506; border: 0; }
+  .bug[data-sty="nbc"] .dd { order: 5; position: absolute; right: 0; top: 100%; min-width: 0; padding: 3px 12px; border-radius: 0 0 4px 4px; flex-direction: row; align-items: center; gap: 8px; }
+  .bug[data-sty="nbc"] .dd b { font-size: 15px; }
+  .bug[data-sty="nbc"] .strip { top: calc(100% + 22px); }
+
+  .bug[data-sty="fox"] { height: auto; flex-wrap: wrap; justify-content: center; width: 640px; background: transparent; border: 0; box-shadow: none; }
+  .bug[data-sty="fox"] .tm { flex: 0 0 50%; box-sizing: border-box; height: 52px; min-width: 0; gap: 10px; background: linear-gradient(90deg, var(--tc2), var(--tc) 55%); border: 0; overflow: visible; box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+  .bug[data-sty="fox"] .tm + .tm { flex-direction: row-reverse; background: linear-gradient(270deg, var(--tc2), var(--tc) 55%); }
+  .bug[data-sty="fox"] .tm:first-child { border-radius: 6px 0 0 6px; } .bug[data-sty="fox"] .tm + .tm { border-radius: 0 6px 6px 0; }
+  .bug[data-sty="fox"] .tm::after { border-radius: inherit; }
+  .bug[data-sty="fox"] .tm .em { margin: -10px 0 -10px 6px; } .bug[data-sty="fox"] .tm + .tm .em { margin: -10px 6px -10px 0; }
+  .bug[data-sty="fox"] .tm .em, .bug[data-sty="fox"] .tm .em svg { width: 62px; height: 62px; }
+  .bug[data-sty="fox"] .tm + .tm .nm { align-items: flex-end; }
+  .bug[data-sty="fox"] .tm .ab { font-size: 22px; text-transform: uppercase; }
+  .bug[data-sty="fox"] .tm .sc { margin-left: auto; min-width: 56px; background: linear-gradient(180deg, #fff, #dcdcd8); color: #141619; text-shadow: none; font-size: 34px; }
+  .bug[data-sty="fox"] .tm:first-child .sc { border-left: 3px solid rgba(0,0,0,.4); }
+  .bug[data-sty="fox"] .tm + .tm .sc { margin: 0 auto 0 0; border-right: 3px solid rgba(0,0,0,.4); }
+  .bug[data-sty="fox"] .tm .ball { margin: 0 4px; }
+  .bug[data-sty="fox"] .mid, .bug[data-sty="fox"] .pc, .bug[data-sty="fox"] .dd { height: 26px; margin-top: 4px; background: #0d0f13; border: 1px solid rgba(255,255,255,.35); color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+  .bug[data-sty="fox"] .mid { flex-direction: row; gap: 10px; min-width: 0; padding: 0 12px; border-radius: 3px 0 0 3px; }
+  .bug[data-sty="fox"] .q { font: 800 14px/1 var(--f-display); color: #fff; } .bug[data-sty="fox"] .clk { font-size: 18px; }
+  .bug[data-sty="fox"] .pc { flex-direction: row; gap: 4px; font-size: 14px; border-left: 0; } .bug[data-sty="fox"] .pc small { display: none; }
+  .bug[data-sty="fox"] .dd { min-width: 0; flex-direction: row; align-items: center; gap: 8px; padding: 0 14px; border-left: 0; border-radius: 0 3px 3px 0; }
+  .bug[data-sty="fox"] .dd b { font-size: 16px; } .bug[data-sty="fox"] .dd span { display: none; }
+  .bug[data-sty="fox"] .dd.fourth { background: #c8461f; }
+  .bug[data-sty="fox"] .strip { top: calc(100% + 2px); }
+}
 /* Army-Navy: the scorebug gets America's Game across its top */
 .bug[data-mq] { height: 60px; border-color: var(--mq2); box-shadow: 0 0 0 2px var(--mq3), 0 8px 30px rgba(0,0,0,0.5); padding-top: 14px; }
 .bug[data-mq]::before { content: attr(data-mq); position: absolute; top: 0; left: 0; right: 0; height: 14px; font: 800 9px/14px var(--f-body, sans-serif); letter-spacing: 0.18em; text-align: center; color: var(--mq3); background: linear-gradient(90deg, var(--mq1), #f2f2ee 50%, var(--mq2)); }
@@ -36320,6 +36395,10 @@ const UI = {
       $('rec' + i).textContent = info.rec ? info.rec[i] : '';
       $('rec' + i).hidden = !info.rec;
     }
+    // the broadcast's look: one of the network styles (picked once per game when set to Mix)
+    { const want = Game.settings.bugStyle || 'mix', bug = $('bug'), ST = ['classic', 'cbs', 'abc', 'nbc', 'fox'];
+      const sty = want === 'mix' ? (m._bugSty || (m._bugSty = ST[Math.floor(Math.random() * ST.length)])) : want;
+      if (sty === 'classic' || bug.hasAttribute('data-mq')) delete bug.dataset.sty; else bug.dataset.sty = sty; }
     this.bugS = { sc: [m.score[0], m.score[1]], poss: m.poss, down: m.down, q: m.quarter, two: false, pc: 0, ph: null };
     $('bugStrip').classList.remove('on');
   },
@@ -36848,6 +36927,7 @@ const UI = {
           + srow('Jump balls', seg('pJb', [['1', 'Mash to win'], ['0', 'Automatic']], G.settings.jumpBalls !== false ? '1' : '0'))
           + srow('Jump-ball CPU', seg('pJbC', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['elite', 'Elite']], G.settings.jbCpu || 'normal'), 'How hard the CPU contests'))
         + sgroup('Presentation', srow('Celebration wheel', seg('pCw', [['1', 'On'], ['0', 'Off']], G.settings.celebWheel !== false ? '1' : '0'))
+          + srow('Scoreboard', seg('pBug', [['mix', 'Mix'], ['classic', 'Classic'], ['cbs', 'Wide'], ['abc', 'Band'], ['nbc', 'Center'], ['fox', 'Split']], G.settings.bugStyle || 'mix'), 'Mix: a different broadcast look each game')
           + srow('Auto replays', seg('pRep', [['1', 'On'], ['0', 'Off']], G.autoReplay ? '1' : '0'))
           + srow('Sideline cutscenes', seg('pCut', [['on', 'On'], ['off', 'Off']], G.settings.cutscenes === false ? 'off' : 'on')))
         + sgroup('Device', srow('Touch controls', seg('pTouch', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], G.settings.touch || 'auto'))
@@ -36898,6 +36978,7 @@ const UI = {
     bind('pCut', v => { G.settings.cutscenes = v === 'on'; G.saveSettings(); });
     bind('pDbg', v => { G.debug = v === '1'; Gfx.dbg.visible = G.debug; $('dbg').hidden = !G.debug; });
     bind('pRep', v => G.autoReplay = v === '1');
+    bind('pBug', v => { G.settings.bugStyle = v; G.saveSettings(); if (G.match) { if (v === 'mix') G.match._bugSty = null; UI.paintBug(); } });
     bind('pWxQ', v => { G.settings.wxQ = +v; G.saveSettings(); Gfx.precipScale = +v; Gfx.precipFor(); });
     const redraw = () => { const t = this.setTab; this.togglePause(); this.togglePause(asSettings); this.setTab = t; };
     bind('pGfxQ', v => { if (v === 'custom') return; GfxQ.setPreset(v); redraw(); });
