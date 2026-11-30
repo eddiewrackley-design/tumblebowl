@@ -13136,12 +13136,23 @@ const Gfx = {
   _zero: new THREE.Matrix4().makeScale(0, 0, 0),
   flushBatches() {
     if (this.batchDirty) this.rebuildBatches();
+    // sideline players wholly outside the game camera's view aren't drawn (not during cutscenes, replays or the
+    // pregame show, which look through other cameras)
+    const cull = !(typeof Cutscene !== 'undefined' && Cutscene.active) && !(typeof Replay !== 'undefined' && Replay.active) && !(typeof Pregame !== 'undefined' && Pregame.active) && !this.tvLive;
+    if (cull) {
+      const F = this._frus || (this._frus = new THREE.Frustum()), M = this._frusM || (this._frusM = new THREE.Matrix4()), S = this._frusS || (this._frusS = new THREE.Sphere(new V3(), 2.2));
+      this.camera.updateMatrixWorld(); M.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse); F.setFromProjectionMatrix(M);
+      for (const v of this.views.values()) { if (!v.p.sideline) { v.culled = false; continue; } S.center.copy(v.p.joints[J.PEL]); v.culled = !F.intersectsSphere(S); }
+    } else for (const v of this.views.values()) v.culled = false;
+    // only what's visible goes to the GPU: hidden parts (hair under a helmet, a man off the field) are packed out
+    // of the batch instead of being drawn at zero size
     for (const b of this.batches) {
-      const im = b.mesh;
+      const im = b.mesh; let n = 0;
       for (let i = 0; i < b.list.length; i++) {
         const [pr, v] = b.list[i];
-        im.setMatrixAt(i, v.root.visible && pr.visible && (!pr.parent || pr.parent.visible) ? pr.matrixWorld : this._zero);
+        if (v.root.visible && !v.culled && pr.visible && (!pr.parent || pr.parent.visible)) im.setMatrixAt(n++, pr.matrixWorld);
       }
+      im.count = n; im.visible = n > 0;
       im.instanceMatrix.needsUpdate = true;
     }
   },
@@ -18535,8 +18546,15 @@ const Gear = {
     }
     // far away players skip the small stuff
     if (camPos) {
-      const far = camPos.distanceToSquared(jt[J.PEL]) > 30 * 30;
+      const d2 = camPos.distanceToSquared(jt[J.PEL]), far = d2 > 30 * 30;
       if (far !== v.isFar) { v.isFar = far; for (const m of v.detail) m.visible = !far; }
+      // heavy hair (locs, braids, long styles: tens of thousands of triangles) hanging out under a helmet is only
+      // drawn up close; from the far side of the field you can't tell
+      if (v.heavy === undefined) { v.heavy = []; const tri = (g) => g ? (g.index ? g.index.count / 3 : g.attributes.position.count / 3) : 0; v.headG && v.headG.traverse(o => { const g = o.geometry || (o.userData && o.userData.geo); if (o !== v.headG && tri(g) > 6000) v.heavy.push(o); }); }
+      if (v.heavy.length) {
+        const hide = !bareHead && d2 > 22 * 22;
+        for (const h of v.heavy) { if (hide) { if (h.visible) { h.visible = false; h.userData.lodHid = true; } } else if (h.userData.lodHid) { h.visible = true; h.userData.lodHid = false; } }
+      }
     }
   },
 };
