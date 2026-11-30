@@ -1074,8 +1074,10 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; background: rgba(238,241,23
 .tag.open { border-color: var(--good); }
 .tag.tight { border-color: var(--yellow); }
 .tag.cov { border-color: var(--bad); }
-.tag.me { border: none; background: none; font-size: 14px; color: var(--yellow); text-shadow: 0 1px 4px #000; padding: 0; }
-.tag.p2 { color: #62d3ff; }
+.tag.me { border: none; background: none; font-size: 14px; color: var(--ring-p1, #ff4a4f); text-shadow: 0 1px 4px #000; padding: 0; }
+.tag.p2 { color: var(--ring-p2, #4f9bff); }
+.rc-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+#pRing1, #pRing2, #pRingC { flex-wrap: wrap; }
 
 .badge { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 84px); left: 50%; transform: translateX(-50%); font-family: var(--f-display); font-weight: 900; letter-spacing: 0.3em; font-size: 15px; padding: 3px 12px; background: var(--bad); color: #fff; border-radius: 3px; }
 .dbg { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: max(16px, env(safe-area-inset-left, 0px)); font-family: var(--f-mono); font-size: 11.5px; line-height: 1.5; background: rgba(0,0,0,0.6); padding: 6px 9px; border-radius: 4px; white-space: pre; color: #b8f5c8; }
@@ -4111,7 +4113,7 @@ class World {
     const high = style !== 'low' && style !== 'dive' && style !== 'ankle' && !t.diving && !(k && k.region === 'legs') && !(t._ps && t._ps.cr > 0.55);
     if (high && facing < -0.3 && c.state === 'up' && c.y <= 0.3 && !(c.truckHit && c.truckHit.has(t))) {
       const into0 = Math.max(0, -(c.vel.x * n.x + c.vel.z * n.z)), cp = c.mass * (0.6 + 0.5 * c.str), tp = t.mass * (0.6 + 0.5 * t.str);
-      const pTruck = clamp(0.05 + 0.6 * (cp - tp) / tp + 0.02 * into0 + (c.is('truck') ? 0.2 : 0), 0, 0.5);
+      const pTruck = clamp(0.05 + 0.6 * (cp - tp) / tp + 0.02 * into0 + (c.is('truck') ? 0.2 : 0) + (c.human && c.human.player === c && !t.human ? 0.08 : 0), 0, 0.55);
       if (into0 > 2 && chance(pTruck)) return this.resolveTruck(c, t, n.clone().negate());
     }
     const squared = t.fwd(_w.b).dot(n);
@@ -4123,7 +4125,9 @@ class World {
     const shake = c.mv && (c.mv.kind === 'juke' || c.mv.kind === 'juke2' || c.mv.kind === 'speedcut' || c.mv.kind === 'sidestep') ? 1.6 : 0;
     const mirror = 2.4 + 3.2 * t.agility * (0.6 + 0.4 * t.balance) + (style === 'dive' ? 1.5 : 0) + 1.3 * (t.closeK || 0);   // broken down under control, he can mirror the cut
     const missRisk = (t.persona === 'wrap' ? 0.65 : t.persona === 'hitter' ? 1.25 : 1) * (style === 'arm' ? 1 : style === 'open' ? 0.55 : style === 'low' && facing > 0.35 ? 0.35 : 0.15) * clamp((lat + shake - mirror) / 3, 0, 1) + (style === 'arm' && squared < 0 ? 0.25 : 0);
-    if (missRisk > 0 && chance(missRisk * (t.human && t.is('tackle') ? 0.55 : 1) * (1 - 0.3 * this.sizeEdge(t, c)))) {
+    // a human ball carrier is a little harder for the CPU to get a clean hand on (running the ball is fun, not a fight)
+    const hRun = c.human && c.human.player === c && !t.human ? 1.35 : 1;
+    if (missRisk > 0 && chance(Math.min(1, missRisk * hRun * (t.human && t.is('tackle') ? 0.55 : 1) * (1 - 0.3 * this.sizeEdge(t, c))))) {
       t.cool.tackle = 1.0; t.wantsTackle = false;
       if (t.is('tackle') || style === 'arm') { t.balance = Math.max(0.1, t.balance - 0.35); t.startAct('stumble', 0.5); t.vel.multiplyScalar(0.8); }
       Bus.emit('broken', { p: c, by: t, kind: 'slip' });   // touched him but couldn't hold on
@@ -4769,7 +4773,7 @@ class World {
 
   /* ---------- ball handling ---------- */
   setHolder(p, how) {
-    if (p) { p.droppedBall = null; p.spinBall = null; }   // a fresh possession: the ball is back in his hands
+    if (p) { p.droppedBall = null; p.spinBall = null; p.holdX = p.pos.x; }   // where he got it: how far he's gone with it   // a fresh possession: the ball is back in his hands
     const b = this.ball;
     for (const q of this.players) q.hasBall = false;
     b.attach(p);
@@ -5517,7 +5521,9 @@ Object.assign(World.prototype, {
         continue;
       }
       // SHED: the defender wins the fight and rips free toward the ball; the blocker is left reaching
-      const shedOdds = (ratio < 0.95 ? 0.18 + 0.4 * (0.95 - ratio) : ratio < 1.15 ? 0.06 : 0) * (ballNear ? 1.6 : 0.7) * (0.6 + 0.6 * (d.hands || 0.6)) * (help ? 0.35 : 1);
+      // a human running behind his line gets a little more time from it: defenders shed a touch less often
+      const humanRun = ballNear && c.human && c.human.player === c && !d.human;
+      const shedOdds = (ratio < 0.95 ? 0.18 + 0.4 * (0.95 - ratio) : ratio < 1.15 ? 0.06 : 0) * (ballNear ? 1.6 : 0.7) * (0.6 + 0.6 * (d.hands || 0.6)) * (help ? 0.35 : 1) * (humanRun ? 0.7 : 1);
       if (shedOdds > 0 && chance(clamp(shedOdds, 0, 0.6))) {
         const side = _w.c.set(-n.z, 0, n.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
         p.vel.addScaledVector(side, 1.8).addScaledVector(n, -0.6);
@@ -9441,7 +9447,13 @@ class Match {
       }
       case 'tackle': {
         if (d.by) play.lastTackler = d.by;
-        if (d.by && d.kind === 'big') play.bigHitBy = d.by;   // only an earned big hit (World.resolveTackle) counts, not a fast collision
+        // only an earned big hit (World.resolveTackle) counts, not a fast collision; and not the hit that finally brings
+        // down a man who'd already broken off a big gain: that's their moment, not the defense's
+        if (d.by && d.kind === 'big') {
+          const c = d.c, dirC = w.dir && c ? w.dir[c.team] : 0;
+          const gone = c ? (play.kind === 'scrimmage' && c.team === play.off ? (c.pos.x - play.losX) * play.dir : c.holdX != null && dirC ? (c.pos.x - c.holdX) * dirC : 0) : 0;
+          if (gone < 9) play.bigHitBy = d.by; else play.bigGainHit = true;
+        }
         if (d.kind === 'big') { st(d.by.team).big++; play.highlights.push({ t: w.time, kind: 'big' }); }
         return;
       }
@@ -13641,8 +13653,9 @@ const Gfx = {
     this.losLine = strip(0x2f7ff0);
     this.fdLine = strip(0xf2d21b);
     const ring = (r, color, op) => { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.78, r, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; this.scene.add(m); return m; };
-    this.ctlRing = [ring(0.6, 0xf2d21b, 0.95), ring(0.6, 0x62d3ff, 0.95)];
+    this.ctlRing = [ring(0.6, 0xe8262d, 0.95), ring(0.6, 0x2f7fff, 0.95), ring(0.6, 0x9aa0a8, 0.85)];   // player 1 red, player 2 blue, the CPU grey (the matchup screen's colors)
     this.tgtRing = ring(0.9, 0xffffff, 0.75);
+    if (typeof applyRingColors === 'function') applyRingColors();
     // star players: a gold circle on the turf with a five-point star inside it
     const starShape = new THREE.Shape();
     for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.2 : 0.5; k ? starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r) : starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -23345,7 +23358,7 @@ const Matchup = {
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
   },
   head(who) {
-    const col = { p1: '#e5322d', p2: '#2f7bf0', cpu: '#8a9099' }[who], lab = { p1: 'P1', p2: 'P2', cpu: 'CPU' }[who];
+    const col = typeof ringHex === 'function' ? ringHex({ p1: 'ringP1', p2: 'ringP2', cpu: 'ringCpu' }[who]) : { p1: '#e5322d', p2: '#2f7bf0', cpu: '#8a9099' }[who], lab = { p1: 'P1', p2: 'P2', cpu: 'CPU' }[who];
     return `<span class="mu-head ${who}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="5" fill="${col}"/><path d="M3 22c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill="${col}"/></svg><b>${lab}</b></span>`;
   },
   half(side) {
@@ -36496,6 +36509,16 @@ const Sandbox = {
 };
 
 /* ---------------- UI ---------------- */
+/* the player-indicator colors (the circle under your man and the tag over him): Settings › Gameplay */
+const RING_COLORS = [['red', 'Red', '#e8262d'], ['blue', 'Blue', '#2f7fff'], ['grey', 'Grey', '#9aa0a8'], ['yellow', 'Yellow', '#f2d21b'], ['green', 'Green', '#2fcf5a'],
+  ['purple', 'Purple', '#9a4dff'], ['orange', 'Orange', '#ff7a1a'], ['cyan', 'Cyan', '#3fd8ff'], ['pink', 'Pink', '#ff5fb4'], ['white', 'White', '#f4f4f0']];
+const RING_DEFAULT = { ringP1: 'red', ringP2: 'blue', ringCpu: 'grey' };
+function ringHex(k) { const key = (typeof Game !== 'undefined' && Game.settings && Game.settings[k]) || RING_DEFAULT[k]; const c = RING_COLORS.find(x => x[0] === key) || RING_COLORS.find(x => x[0] === RING_DEFAULT[k]); return c[2]; }
+function applyRingColors() {
+  const ks = ['ringP1', 'ringP2', 'ringCpu'];
+  if (typeof Gfx !== 'undefined' && Gfx.ctlRing) ks.forEach((k, i) => { if (Gfx.ctlRing[i]) Gfx.ctlRing[i].material.color.set(ringHex(k)); });
+  if (typeof document !== 'undefined') { const r = document.documentElement.style; r.setProperty('--ring-p1', ringHex('ringP1')); r.setProperty('--ring-p2', ringHex('ringP2')); }
+}
 const UI = {
   bannerT: 0,
   eventTag(E) {
@@ -36631,8 +36654,8 @@ const UI = {
   tags() {
     const box = $('tags'); const G = Game, w = G.world;
     let html = '';
-    const proj = (v) => { const p = v.clone().project(Gfx.camera); if (p.z > 1) return null; return [clamp((p.x + 1) / 2 * innerWidth, 22, innerWidth - 22), clamp((1 - p.y) / 2 * innerHeight, 70, innerHeight - 20)]; };
-    Gfx.ctlRing[0].visible = Gfx.ctlRing[1].visible = false;
+    const proj = (v) => { const p = v.clone().project(Gfx.camera); if (p.z > 1) return null; return [clamp((p.x + 1) / 2 * innerWidth, 22, innerWidth - 22), clamp((1 - p.y) / 2 * innerHeight, 70, innerHeight - (innerWidth >= 900 ? 84 : 20))]; };
+    Gfx.ctlRing[0].visible = Gfx.ctlRing[1].visible = Gfx.ctlRing[2].visible = false;
     // stars under the star players (they show in replays too)
     const stars = w && !G.attract ? w.players.filter(p => p.star && !p.ghost) : [];
     Gfx.starMarks.forEach((g, i) => { const p = stars[i]; g.visible = !!p; if (p) { g.position.set(p.pos.x, 0, p.pos.z); g.rotation.y = p.team ? Math.PI : 0; } });
@@ -36640,9 +36663,10 @@ const UI = {
     if (w && !G.attract && !Replay.active) {
       G.humans.forEach((h, i) => {
         const p = h.player; if (!p || p.ghost) return;
-        const ring = Gfx.ctlRing[i]; ring.visible = true; ring.position.set(p.pos.x, 0.03, p.pos.z);
+        const p2 = h.label === 'P2';
+        const ring = Gfx.ctlRing[p2 ? 1 : 0]; ring.visible = true; ring.position.set(p.pos.x, 0.03, p.pos.z);
         const s = proj(p.joints[J.HEAD].clone().add(new V3(0, 0.55, 0)));
-        if (s) html += `<div class="tag me ${i ? 'p2' : ''}" style="left:${s[0]}px;top:${s[1]}px">▼ ${G.humans.length > 1 ? h.label : '#' + p.num}</div>`;
+        if (s) html += `<div class="tag me ${p2 ? 'p2' : ''}" style="left:${s[0]}px;top:${s[1]}px">▼ ${G.humans.length > 1 ? h.label : '#' + p.num}</div>`;
         const m = G.match, padTags = i === 0 && h.dev === G.devs.kb1 && PadCfg.active();
         // contextual button prompt over your man (controller only, only while it does something)
         if (padTags && s) { const pr = PadCfg.prompt(h, m); if (pr) html += `<div class="tag pp" style="left:${s[0]}px;top:${s[1] - 22}px">${pr}</div>`; }
@@ -36657,6 +36681,13 @@ const UI = {
           }
         }
       });
+      // the CPU's man: grey, under its ball carrier, or (on defense) the defender closest to the ball
+      { const m = G.match, cpu = m && G.humans.length < 2 ? [0, 1].find(t => !G.humans.some(h => h.team === t)) : undefined;
+        if (cpu != null && m.phase === 'live') {
+          const bp = w.ball.holder ? w.ball.holder.pos : w.ball.pos;
+          const q = w.ball.holder && w.ball.holder.team === cpu ? w.ball.holder : w.players.filter(x => x.team === cpu && !x.ghost && x.state === 'up').sort((a, c) => hdist(a.pos, bp) - hdist(c.pos, bp))[0];
+          if (q) { Gfx.ctlRing[2].visible = true; Gfx.ctlRing[2].position.set(q.pos.x, 0.028, q.pos.z); }
+        } }
       const b = w.ball;
       if (b.state === 'air' && (b.kind === 'pass' || b.kind === 'kick' || b.kind === 'punt')) {
         const cp = Cam.cp; if (cp) { Gfx.tgtRing.visible = true; Gfx.tgtRing.position.set(cp.p.x, 0.03, cp.p.z); }
@@ -37054,6 +37085,9 @@ const UI = {
           + srow('Jump balls', seg('pJb', [['1', 'Mash to win'], ['0', 'Automatic']], G.settings.jumpBalls !== false ? '1' : '0'))
           + srow('Jump-ball CPU', seg('pJbC', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['elite', 'Elite']], G.settings.jbCpu || 'normal'), 'How hard the CPU contests'))
         + sgroup('Presentation', srow('Celebration wheel', seg('pCw', [['1', 'On'], ['0', 'Off']], G.settings.celebWheel !== false ? '1' : '0'))
+          + srow('Player 1 circle', seg('pRing1', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringP1 || 'red'))
+          + srow('Player 2 circle', seg('pRing2', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringP2 || 'blue'))
+          + srow('CPU circle', seg('pRingC', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringCpu || 'grey'), 'The circle under the player each side is on')
           + srow('Scoreboard', seg('pBug', [['mix', 'Mix'], ['classic', 'Classic'], ['cbs', 'Wide'], ['abc', 'Band'], ['nbc', 'Center'], ['fox', 'Split']], G.settings.bugStyle || 'mix'), 'Mix: a different broadcast look each game')
           + srow('Auto replays', seg('pRep', [['1', 'On'], ['0', 'Off']], G.autoReplay ? '1' : '0'))
           + srow('Sideline cutscenes', seg('pCut', [['on', 'On'], ['off', 'Off']], G.settings.cutscenes === false ? 'off' : 'on')))
@@ -37105,6 +37139,9 @@ const UI = {
     bind('pCut', v => { G.settings.cutscenes = v === 'on'; G.saveSettings(); });
     bind('pDbg', v => { G.debug = v === '1'; Gfx.dbg.visible = G.debug; $('dbg').hidden = !G.debug; });
     bind('pRep', v => G.autoReplay = v === '1');
+    bind('pRing1', v => { G.settings.ringP1 = v; G.saveSettings(); applyRingColors(); });
+    bind('pRing2', v => { G.settings.ringP2 = v; G.saveSettings(); applyRingColors(); });
+    bind('pRingC', v => { G.settings.ringCpu = v; G.saveSettings(); applyRingColors(); });
     bind('pBug', v => { G.settings.bugStyle = v; G.saveSettings(); if (G.match) { if (v === 'mix') G.match._bugSty = null; UI.paintBug(); } });
     bind('pWxQ', v => { G.settings.wxQ = +v; G.saveSettings(); Gfx.precipScale = +v; Gfx.precipFor(); });
     const redraw = () => { const t = this.setTab; this.togglePause(); this.togglePause(asSettings); this.setTab = t; };
