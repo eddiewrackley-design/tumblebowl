@@ -12201,8 +12201,18 @@ const Gfx = {
     r.shadowMap.enabled = true;
     r.shadowMap.type = Q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     r.outputEncoding = THREE.sRGBEncoding;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 0.82;
+    /* the broadcast grade: filmic (ACES) highlights, a touch less saturation so team colors read rich instead of
+       neon, and a gentle contrast curve around mid-grey that deepens the shadows without crushing them */
+    if (!THREE.ShaderChunk.tonemapping_pars_fragment.includes('tbGrade')) THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+      'vec3 CustomToneMapping( vec3 color ) { return color; }',
+      `vec3 CustomToneMapping( vec3 color ) { // tbGrade
+        vec3 c = ACESFilmicToneMapping( color );
+        float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+        c = mix( vec3( l ), c, 0.88 );
+        c = 0.18 * pow( max( c, vec3( 0.0 ) ) / 0.18, vec3( 1.11 ) );
+        return clamp( c, 0.0, 1.0 ); }`);
+    r.toneMapping = THREE.CustomToneMapping;
+    r.toneMappingExposure = 0.77;
     container.appendChild(r.domElement);
     Gear.initEnv();
     r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; const el = document.getElementById('ovGfx'); if (el) el.hidden = false; }, false);
@@ -12266,11 +12276,11 @@ const Gfx = {
   /* the turf shader: the painted field (lines, numbers, logos, mowing stripes) with real grass texture on top.
      Close up you see blades; far away it settles into gentle patches of colour. Never shiny. */
   turfDetail(mat, strength) {
-    const U = this.detailU || (this.detailU = { tex: { value: this.detailTex() }, k: { value: 1 }, night: { value: 0 } });
+    const U = this.detailU || (this.detailU = { tex: { value: this.detailTex() }, k: { value: 1 }, night: { value: 0 }, wet: { value: 0 } });
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uDet = U.tex; sh.uniforms.uDetK = U.k; sh.uniforms.uDetS = { value: strength }; sh.uniforms.uTurfNight = U.night;
+      sh.uniforms.uDet = U.tex; sh.uniforms.uDetK = U.k; sh.uniforms.uDetS = { value: strength }; sh.uniforms.uTurfNight = U.night; sh.uniforms.uTurfWet = U.wet;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTurfW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTurfW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uDetK; uniform float uDetS; uniform float uTurfNight; varying vec3 vTurfW;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uDetK; uniform float uDetS; uniform float uTurfNight; uniform float uTurfWet; varying vec3 vTurfW;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           if (uDetK > 0.0) {
             vec2 q = vTurfW.xz;
@@ -12281,6 +12291,10 @@ const Gfx = {
             diffuseColor.rgb *= 1.0 + uDetK * uDetS * g;
             diffuseColor.g *= 1.0 + uDetK * uDetS * (patches - 0.5) * 0.12;
           }
+          // real turf, not neon: a little less saturated and a shade deeper
+          { float tl = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(vec3(tl), diffuseColor.rgb, 0.78) * 0.9; }
+          // soaked turf: darker and deeper green
+          if (uTurfWet > 0.0) { float wl = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(vec3(wl), diffuseColor.rgb, 1.0 - 0.15 * uTurfWet) * (1.0 - 0.2 * uTurfWet); }
           // under the lights the turf is darker than in daylight, brightest in the middle and falling off
           // toward the end zones and the sidelines
           if (uTurfNight > 0.0) {
@@ -12290,6 +12304,52 @@ const Gfx = {
     };
     mat.customProgramCacheKey = () => 'turf' + strength;
     mat.needsUpdate = true;
+  },
+  /* rain soaks the uniforms and beads on the helmets: everything a player wears gets glossier (and back again) */
+  wetGear(wet) {
+    if (typeof Gear === 'undefined' || !Gear.mats) return;
+    for (const m of Gear.mats.values()) {
+      if (!m || m.roughness == null) continue;
+      if (m.userData.r0 == null) m.userData.r0 = m.roughness;
+      m.roughness = m.userData.r0 * (1 - 0.38 * wet);
+    }
+  },
+  updateRim() {
+    const R = this.rim; if (!R) return;
+    R.intensity = this.rimK || 0; if (!R.intensity) return;
+    const c = this.camera.position, t = this.sun.target.position;
+    let dx = t.x - c.x, dz = t.z - c.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    R.target.position.copy(t); R.position.set(t.x + dx * 60, 38, t.z + dz * 60);
+  },
+  /* contact shadows: a soft dark patch on the turf right under each player's feet, where the sky light can't
+     reach. It grounds them at any graphics setting and fades as he leaves the ground. */
+  contactShadows() {
+    if (!this._cs) {
+      const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+      const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, N, N);
+      const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+      const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false });
+      const im = this._cs = new THREE.InstancedMesh(geo, m, 160); im.frustumCulled = false; im.renderOrder = 1; im.count = 0; this.scene.add(im);
+      this._csM = new THREE.Matrix4(); this._csQ = new THREE.Quaternion(); this._csV = new V3(); this._csS = new V3();
+    }
+    const im = this._cs, M4 = this._csM, q = this._csQ, pv = this._csV, sc = this._csS;
+    let n = 0;
+    for (const v of this.views.values()) {
+      if (n >= 160) break;
+      const p = v.p; if (!p || !p.joints || (v.root && !v.root.visible) || p.ghost) continue;
+      const jt = p.joints, lf = jt[J.LF], rf = jt[J.RF], pel = jt[J.PEL];
+      const lowY = Math.min(lf.y, rf.y), up = clamp(1 - lowY / 0.9, 0, 1);
+      if (up <= 0.02) continue;
+      const fallen = p.state === 'fallen' || pel.y < 0.45;
+      pv.set((lf.x + rf.x + pel.x) / 3, 0.012, (lf.z + rf.z + pel.z) / 3);
+      const spread = Math.hypot(lf.x - rf.x, lf.z - rf.z), H = p.H || 1;
+      const len = fallen ? 1.9 * H : Math.max(0.75 * H, spread + 0.45 * H), wid = fallen ? 0.8 * H : 0.62 * H;
+      q.setFromAxisAngle(UP, -(p.heading || 0));
+      sc.set(len * (0.7 + 0.3 * up), 1, wid * (0.7 + 0.3 * up));
+      M4.compose(pv, q, sc); im.setMatrixAt(n++, M4);
+    }
+    im.count = n; im.instanceMatrix.needsUpdate = true;
   },
   /* stadium lights at night: a soft halo and a faint horizontal streak round each bank of lamps */
   glareTex() {
@@ -12319,7 +12379,7 @@ const Gfx = {
       if (!h || !h.material) continue;
       let gs = h._glare;
       if (!gs) { if (!K) continue; gs = h._glare = this.makeGlare(h); }
-      const o = K * clamp((h.material.emissiveIntensity - 0.45) / 1.6, 0, 1) * 0.85;
+      const o = K * clamp((h.material.emissiveIntensity - 0.45) / 1.6, 0, 1) * 0.85 * (1 + 0.3 * (this.glareWet || 0));
       for (const sp of gs) { sp.visible = o > 0.01; sp.material.opacity = o; }
     }
   },
@@ -12340,11 +12400,14 @@ const Gfx = {
     d.castShadow = true;
     d.shadow.mapSize.set(1024, 1024);
     const s = d.shadow.camera; s.left = -34; s.right = 34; s.top = 34; s.bottom = -34; s.near = 5; s.far = 160;
-    d.shadow.bias = -0.0004; d.shadow.normalBias = 0.02;
+    d.shadow.bias = -0.00008; d.shadow.normalBias = 0.004;   // tight: a player's shadow starts right at his cleats
     this.scene.add(d); this.scene.add(d.target);
     this.fill = new THREE.DirectionalLight(0xbfd6ff, 0.5);
     this.fill.position.set(40, 30, 30);
     this.scene.add(this.fill);
+    // the rim: a cool back light from the stadium lights beyond the play, outlining helmets and shoulders against
+    // the dark (strong at night and in the rain, a whisper in daylight). It follows the camera (updateRim).
+    this.rim = new THREE.DirectionalLight(0xdce8ff, 0); this.scene.add(this.rim); this.scene.add(this.rim.target); this.rimK = 0;
   },
   buildSky() {
     const g = new THREE.SphereGeometry(600, 32, 16);
@@ -12815,6 +12878,8 @@ const Gfx = {
     this.sun.intensity = Math.max(sunI, stadI);
     this.sun.color.lerp((this._todC || (this._todC = new THREE.Color())).set(0xf4f6ff), share);
     this.hemi.intensity = Math.max(this.hemi.intensity, 0.3);
+    // less fill from the sky and the bounce light than before: shadows read as shadows, the sunlit side pops
+    this.hemi.intensity *= 0.84; this.fill.intensity *= 0.72;
     const el = n('el') + (0.98 - n('el')) * share, az = n('az');
     this.sunOff = (this.sunOff || new V3()).set(Math.cos(az) * Math.cos(el) * 90, Math.max(8, Math.sin(el) * 90), Math.sin(az) * Math.cos(el) * 90);
     this.sun.position.copy(this.sunOff);
@@ -12846,6 +12911,19 @@ const Gfx = {
       this.scene.fog.color.copy(fogC); this.scene.fog.near = 140 + 20 * day; this.scene.fog.far = 520 + 80 * day;
     }
     if (this.detailU) this.detailU.night.value = clamp(1 - day * 1.6, 0, 1);
+    // ---- the mood: night games are dark beyond the lights with a cool rim on every player; rain turns the air a
+    // blue-grey haze, soaks the turf darker and puts a wet sheen on helmets and uniforms ----
+    const nk = clamp(1 - day * 1.6, 0, 1), wet = W.splash === 'water' ? (W.fog ? 1 : 0.75) : 0, cool = this._moodC || (this._moodC = new THREE.Color());
+    this.hemi.intensity *= 1 - 0.22 * nk - 0.1 * wet;
+    if (wet) {
+      this.hemi.color.lerp(cool.set(0x9fb2c8), 0.5 * wet); this.sun.color.lerp(cool.set(0xdde7f4), 0.35 * wet);
+      const F = this.scene.fog, haze = cool.set(0x5d6878).multiplyScalar(0.35 + 0.65 * day);
+      F.color.lerp(haze, 0.55 * wet); F.near = Math.min(F.near, 70 + 40 * (1 - wet)); F.far = Math.min(F.far, 300 + 120 * (1 - wet));
+      sky.top.value.lerp(F.color, 0.35 * wet); sky.bot.value.lerp(F.color, 0.7 * wet);
+    }
+    this.rimK = 0.18 * day * (overcast ? 0.5 : 1) + (1.05 + 0.35 * wet) * nk + 0.35 * wet * day;
+    if (this.detailU) this.detailU.wet.value = wet;
+    if (this.glareWet !== wet) { this.glareWet = wet; this.wetGear(wet); }
     this.night = day < 0.3;   // anything that asks "is it dark?" (weather fog colours, splashes) gets the current answer
   },
 
@@ -34062,6 +34140,8 @@ const Game = {
     }
     UI.update(rdt);
     Gfx.updateGlare();
+    Gfx.updateRim();
+    Gfx.contactShadows();
     Gfx.flushBatches();
     Gfx.renderer.render(Gfx.scene, Gfx.camera);
   },
