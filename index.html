@@ -17536,7 +17536,8 @@ const Gear = {
     this.mats.set(key, m);
     if (typeof Emblem !== 'undefined' && (Emblem.has ? Emblem.has(art) : Emblem.art[art]) && typeof Image !== 'undefined') {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 160 160" width="256" height="256">${(Emblem.draw ? Emblem.draw(art, '#' + new THREE.Color(P).getHexString(), '#ffffff', '#121418') : Emblem.art[art]('#' + new THREE.Color(P).getHexString(), '#ffffff', '#121418'))}</svg>`;
-      const im = new Image(); im.onload = () => { c.getContext('2d').drawImage(im, 0, 0, 256, 256); t.needsUpdate = true; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      m.userData.pending = [];
+      const im = new Image(); im.onload = () => { c.getContext('2d').drawImage(im, 0, 0, 256, 256); t.needsUpdate = true; const q = m.userData.pending || []; m.userData.pending = null; q.forEach(fn => { try { fn(); } catch (e) { } }); }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
     return m;
   },
@@ -19470,7 +19471,24 @@ const Sfx = {
   thump(v = 0.4) { this.tone(150, 0.12, v * 0.5, 'sine', 70); this.burst(800, 0.05, v * 0.25); },
   kick() { if (this.rec('kick', 0.9, 0.95 + Math.random() * 0.1)) return; this.tone(110, 0.16, 0.6, 'sine', 50); this.burst(1500, 0.06, 0.35); },
   horn() { const m = this.master; this.master = this.bus ? this.bus.crowd : m; for (const f of [196, 247, 294]) this.tone(f, 1.6, 0.12, 'sawtooth'); this.master = m; },   // the stadium horn rides with the crowd
-  click() { this.tone(900, 0.04, 0.08, 'square'); },
+  /* the UI tick: a soft, rounded "tock" with a tiny crisp click on top (menus, selections, toggles). A little
+     pitch variation so a run of presses doesn't sound robotic; presses closer than 25 ms don't stack. */
+  click() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    if (this._clickT && t - this._clickT < 0.025) return; this._clickT = t;
+    const v = 1 + (Math.random() - 0.5) * 0.06;
+    // body: a short sine that drops in pitch
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(640 * v, t); o.frequency.exponentialRampToValueAtTime(380 * v, t + 0.055);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.085, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.075);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.1);
+    // the click: a few milliseconds of band-passed noise
+    if (!this._tickBuf) { const n = Math.floor(c.sampleRate * 0.02), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); this._tickBuf = b; }
+    const ns = c.createBufferSource(), bp = c.createBiquadFilter(), ng = c.createGain();
+    ns.buffer = this._tickBuf; bp.type = 'bandpass'; bp.frequency.value = 3400 * v; bp.Q.value = 1.6; ng.gain.value = 0.11;
+    ns.connect(bp); bp.connect(ng); ng.connect(this.master); ns.start(t);
+  },
 };
 
 /* =============================================================================================
@@ -22207,20 +22225,32 @@ const HelmetArt = {
       const L = Gear.defaults(def, set === 'auto' ? 'home' : set);
       if (L.helmet) L.helmet.model = 'speedflex';
       const v = { root: new THREE.Group(), p, batched: false };
-      Gear.build(v, p, Gear.resolve(L, p, false));
+      const G = Gear.resolve(L, p, false);
+      // the matchup helmet: the school logo on the shell, no mouthpiece hanging off the facemask
+      G.acc = Object.assign({}, G.acc, { mouth: 'none' });
+      const art = def.helmetArt || def.art;
+      if (art) G.helmet = Object.assign({}, G.helmet, { decal: 'logo', logoArt: G.helmet.logoArt || art, logoP: G.helmet.logoP != null ? G.helmet.logoP : def.jersey });
+      Gear.build(v, p, G);
       const hg = v.helmet, sc = new THREE.Scene();
+      // the logo is drawn from an image that loads a moment later: draw again (and refresh the screen) once it's in
+      let waiting = false;
+      hg.traverse(o => { const m = o.material; if (m && m.userData && m.userData.pending) { waiting = true; m.userData.pending.push(() => { this.cache.delete(key); if (typeof Matchup !== 'undefined' && Matchup.isOpen() && Matchup.stage === 'teams') { clearTimeout(this._rt); this._rt = setTimeout(() => Matchup.render(), 30); } }); } });
+      if (waiting) this.noCache = true;
       sc.add(hg); hg.position.set(0, 0, 0); hg.quaternion.identity(); hg.scale.setScalar(1); hg.updateMatrixWorld(true);
       sc.add(new THREE.HemisphereLight(0xffffff, 0x2a2f38, 0.9));
       const k1 = new THREE.DirectionalLight(0xffffff, 1.6); k1.position.set(-facing * 2, 3, 3); sc.add(k1);
       const k2 = new THREE.DirectionalLight(0xbfd4ff, 0.9); k2.position.set(facing * 3, 1.5, -2.5); sc.add(k2);
-      const box = new THREE.Box3().setFromObject(hg), ctr = box.getCenter(new V3()), size = box.getSize(new V3());
+      // framed on the shell alone (the same for every school), so every helmet sits the same size in the same spot
+      const shell = hg.children.find(o => o.isMesh) || hg, box = new THREE.Box3().setFromObject(shell), ctr = box.getCenter(new V3()), size = box.getSize(new V3());
+      ctr.z += size.z * 0.08;   // nudge toward the facemask so shell + mask sit centred
       // side-on, a touch from the front and above, so the facemask reads
-      const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 100), d = Math.max(size.x, size.y, size.z) * 3.1;
+      const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 100), d = Math.max(size.x, size.y, size.z) * 3.7;
       cam.position.set(ctr.x - facing * d * 0.96, ctr.y + d * 0.12, ctr.z + d * 0.3); cam.lookAt(ctr);
       R.setClearColor(0x000000, 0); R.render(sc, cam);
       url = R.domElement.toDataURL('image/png');
     } catch (e) { url = ''; }
-    if (url && ready) this.cache.set(key, url);
+    if (url && ready && !this.noCache) this.cache.set(key, url);
+    this.noCache = false;
     return url;
   },
 };
