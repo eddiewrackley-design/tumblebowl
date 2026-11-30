@@ -175,6 +175,85 @@ button, select, input { font-family: var(--f-body); }
 .pregame .pg-rk { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.14em; color: #f2c418; } .pregame .pg-ovr { font-size: 13px; letter-spacing: 0.08em; opacity: 0.85; }
 .pregame .pg-vs { display: flex; flex-direction: column; align-items: center; gap: 6px; } .pregame .pg-vs b { font-size: clamp(26px, 4vw, 52px); font-weight: 900; font-style: italic; }
 .pregame .pg-tag { font-size: 11px; letter-spacing: 0.16em; padding: 3px 8px; font-weight: 900; white-space: nowrap; } .pregame .pg-tag.riv { background: #f2c418; color: #111; } .pregame .pg-tag.up { background: #e5322d; animation: spulse 0.7s steps(2) infinite; }
+/* ---- the pregame matchup graphic (three looks) ---- */
+.pregame .pgm { opacity: 0; transition: opacity .35s; pointer-events: none; }
+.pregame[data-shot="match"] .pgm { opacity: 1; }
+.pregame .pgm-rk { position: absolute; right: -6px; top: -4px; display: flex; align-items: baseline; gap: 2px; padding: 4px 9px; border-radius: 6px; background: #f2c418; color: #111; font: 900 26px/1 var(--f-display); box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+.pregame .pgm-rk small { font-size: 12px; }
+.pregame[data-shot="match"] .pgm-rk { animation: pgmPop .5s cubic-bezier(.2,1.7,.4,1) .75s both; }
+@keyframes pgmPop { from { transform: scale(0) rotate(-20deg); } }
+@keyframes pgmInL { from { transform: translateX(-60vw); opacity: 0; } }
+@keyframes pgmInR { from { transform: translateX(60vw); opacity: 0; } }
+@keyframes pgmSlam { 0% { transform: scale(4); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes pgmDrop { from { transform: translateY(-30px); opacity: 0; } }
+@keyframes pgmUp { from { transform: translateY(30px); opacity: 0; } }
+@keyframes pgmBar { from { width: 0; } }
+/* tape */
+.pregame .pgm-tape { position: absolute; inset: auto 0 auto 0; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1080px, 94vw); display: grid; grid-template-columns: 1fr minmax(240px, 1.1fr) 1fr; align-items: center; gap: 18px; }
+.pregame[data-shot="match"] .pgm-tape { transform: translate(-50%, -50%); }
+.pregame .pgm-tape .pgm-hd { grid-column: 1 / -1; justify-self: center; padding: 6px 22px; background: #111; border: 2px solid #f2c418; font: 900 18px/1 var(--f-display); letter-spacing: .2em; }
+.pregame[data-shot="match"] .pgm-tape .pgm-hd { animation: pgmDrop .45s ease-out both; }
+.pregame .pgm-side { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 16px 10px; background: linear-gradient(180deg, var(--c1), rgba(8,10,14,.88)); border-bottom: 5px solid var(--c2); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+.pregame .pgm-side.away { --c1: var(--ac); --c2: var(--at); } .pregame .pgm-side.home { --c1: var(--hc); --c2: var(--ht); }
+.pregame[data-shot="match"] .pgm-side.away { animation: pgmInL .6s cubic-bezier(.2,1,.3,1) .1s both; } .pregame[data-shot="match"] .pgm-side.home { animation: pgmInR .6s cubic-bezier(.2,1,.3,1) .1s both; }
+.pregame .pgm-side .pgm-em { position: relative; } .pregame .pgm-side .pgm-em svg { width: clamp(80px, 11vw, 150px); height: auto; filter: drop-shadow(0 8px 14px rgba(0,0,0,.5)); }
+.pregame .pgm-side b { font: 900 clamp(18px, 2.4vw, 30px)/1.02 var(--f-display); text-transform: uppercase; } .pregame .pgm-side em { font-style: normal; opacity: .9; } .pregame .pgm-side span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+.pregame .pgm-mid { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.pregame .pgm-vs { align-self: center; font: 900 italic clamp(40px, 6vw, 76px)/1 var(--f-display); color: #f2c418; text-shadow: 0 6px 22px rgba(0,0,0,.7); }
+.pregame[data-shot="match"] .pgm-vs { animation: pgmSlam .5s ease-out .55s both; }
+.pregame .pgm-row { display: grid; grid-template-columns: 34px 1fr 40px 1fr 34px; align-items: center; gap: 6px; background: rgba(8,10,14,.75); padding: 6px 8px; font-variant-numeric: tabular-nums; }
+.pregame[data-shot="match"] .pgm-row { animation: pgmUp .4s ease-out var(--d) both; }
+.pregame .pgm-row b { font: 900 18px/1 var(--f-display); text-align: center; opacity: .75; } .pregame .pgm-row b.up { color: #f2c418; opacity: 1; }
+.pregame .pgm-row span { text-align: center; font: 800 12px/1 var(--f-display); letter-spacing: .14em; opacity: .8; }
+.pregame .pgm-row i { height: 8px; background: rgba(255,255,255,.1); display: flex; } .pregame .pgm-row i.l { justify-content: flex-end; }
+.pregame .pgm-row i s { display: block; width: var(--w); height: 100%; } .pregame .pgm-row i.l s { background: var(--ac); } .pregame .pgm-row i.r s { background: var(--hc); }
+.pregame[data-shot="match"] .pgm-row i s { animation: pgmBar .8s ease-out calc(var(--d) + .2s) both; }
+.pregame .pgm-tape .pgm-ft { grid-column: 1 / -1; display: flex; justify-content: center; gap: 22px; padding: 7px 16px; background: rgba(8,10,14,.82); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+.pregame .pgm-ft b { color: #f2c418; }
+.pregame[data-shot="match"] .pgm-tape .pgm-ft { animation: pgmUp .45s ease-out 1.4s both; }
+/* split */
+.pregame .pgm-split { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; transform: none !important; }
+.pregame .pgm-half { position: absolute; top: 0; bottom: 0; width: 58%; display: flex; align-items: center; gap: 18px; overflow: hidden; }
+.pregame .pgm-half.away { left: 0; padding-left: 6vw; background: linear-gradient(110deg, var(--ac) 0%, color-mix(in srgb, var(--ac) 55%, #000) 100%); clip-path: polygon(0 0, 100% 0, 80% 100%, 0 100%); }
+.pregame .pgm-half.home { right: 0; padding-right: 6vw; flex-direction: row-reverse; text-align: right; background: linear-gradient(250deg, var(--hc) 0%, color-mix(in srgb, var(--hc) 55%, #000) 100%); clip-path: polygon(20% 0, 100% 0, 100% 100%, 0 100%); }
+.pregame[data-shot="match"] .pgm-half.away { animation: pgmInL .55s cubic-bezier(.2,1,.3,1) both; } .pregame[data-shot="match"] .pgm-half.home { animation: pgmInR .55s cubic-bezier(.2,1,.3,1) .08s both; }
+.pregame .pgm-ghost { position: absolute; top: 50%; transform: translateY(-50%); font: 900 italic 38vh/1 var(--f-display); color: rgba(255,255,255,.1); pointer-events: none; }
+.pregame .pgm-half.away .pgm-ghost { right: 20%; } .pregame .pgm-half.home .pgm-ghost { left: 20%; }
+.pregame .pgm-half .pgm-em svg { width: clamp(110px, 16vw, 220px); height: auto; filter: drop-shadow(0 10px 20px rgba(0,0,0,.5)); }
+.pregame[data-shot="match"] .pgm-half .pgm-em { animation: pgmSlam .5s ease-out .35s both; }
+.pregame .pgm-nm { display: flex; flex-direction: column; gap: 3px; max-width: 22vw; }
+.pregame .pgm-nm .pgm-rk { position: static; align-self: flex-start; } .pregame .pgm-half.home .pgm-nm .pgm-rk { align-self: flex-end; }
+.pregame .pgm-nm b { font: 900 clamp(22px, 3.6vw, 48px)/.98 var(--f-display); text-transform: uppercase; text-shadow: 0 4px 16px rgba(0,0,0,.45); }
+.pregame .pgm-nm em { font-style: normal; font-size: clamp(14px, 1.6vw, 20px); opacity: .9; } .pregame .pgm-ovr { font: 800 13px/1 var(--f-display); letter-spacing: .16em; opacity: .8; }
+.pregame .pgm-seam { position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%); width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: #0c0e12; border: 4px solid #f2c418; box-shadow: 0 0 0 10px rgba(0,0,0,.35), 0 10px 40px rgba(0,0,0,.6); }
+.pregame .pgm-seam b { font: 900 italic 48px/1 var(--f-display); color: #f2c418; }
+.pregame[data-shot="match"] .pgm-seam { animation: pgmSlam .5s ease-out .6s both; }
+.pregame .pgm-split .pgm-hd { position: absolute; left: 50%; top: 12vh; transform: translateX(-50%); padding: 7px 26px; background: #0c0e12; border: 2px solid #f2c418; font: 900 20px/1 var(--f-display); letter-spacing: .22em; white-space: nowrap; }
+.pregame[data-shot="match"] .pgm-split .pgm-hd { animation: pgmDrop .45s ease-out .8s both; }
+.pregame .pgm-split .pgm-ft { position: absolute; left: 50%; bottom: 12vh; transform: translateX(-50%); display: flex; gap: 22px; padding: 8px 20px; background: rgba(8,10,14,.88); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.pregame[data-shot="match"] .pgm-split .pgm-ft { animation: pgmUp .45s ease-out 1s both; }
+/* card */
+.pregame .pgm-card { display: block; position: absolute; left: 50%; bottom: calc(8vh + 30px); top: auto; transform: translateX(-50%); width: min(900px, 94vw); background: linear-gradient(180deg, rgba(16,19,26,.95), rgba(8,10,14,.95)); border-top: 4px solid #f2c418; box-shadow: 0 20px 50px rgba(0,0,0,.6); overflow: hidden; }
+.pregame[data-shot="match"] .pgm-card { animation: pgmUp .5s cubic-bezier(.2,1,.3,1) both; }
+.pregame .pgm-ch { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; background: rgba(255,255,255,.06); font: 900 16px/1 var(--f-display); letter-spacing: .18em; }
+.pregame .pgm-ch span { color: #f2c418; font-size: 13px; }
+.pregame .pgm-body { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; padding: 12px 16px 14px; }
+.pregame .pgm-teams { display: flex; flex-direction: column; gap: 4px; }
+.pregame .pgm-tr { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: linear-gradient(90deg, var(--tc), rgba(255,255,255,.04) 70%); border-left: 5px solid var(--tc); }
+.pregame[data-shot="match"] .pgm-tr { animation: pgmInL .5s cubic-bezier(.2,1,.3,1) var(--d) both; }
+.pregame .pgm-rk2 { min-width: 34px; text-align: center; font: 900 24px/1 var(--f-display); color: #f2c418; } .pregame .pgm-rk2.nr { font-size: 13px; opacity: .6; color: #fff; }
+.pregame .pgm-tr .pgm-em svg { width: 48px; height: 48px; display: block; }
+.pregame .pgm-tn { flex: 1; display: flex; flex-direction: column; } .pregame .pgm-tn b { font: 900 clamp(17px, 2vw, 24px)/1 var(--f-display); text-transform: uppercase; } .pregame .pgm-tn em { font-style: normal; font-size: 13px; opacity: .8; }
+.pregame .pgm-pill { display: flex; flex-direction: column; align-items: center; padding: 3px 10px; background: rgba(0,0,0,.45); border-radius: 4px; font: 900 22px/1 var(--f-display); } .pregame .pgm-pill small { font-size: 9px; letter-spacing: .16em; opacity: .7; }
+.pregame .pgm-at { padding-left: 54px; font: 700 italic 13px/1 var(--f-display); opacity: .6; }
+.pregame .pgm-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: center; }
+.pregame .pgm-chip { display: flex; flex-direction: column; gap: 3px; padding: 7px 10px; background: rgba(255,255,255,.06); border-left: 3px solid #f2c418; min-width: 0; }
+.pregame[data-shot="match"] .pgm-chip { animation: pgmUp .4s ease-out var(--d) both; }
+.pregame .pgm-chip small { font: 800 10px/1 var(--f-display); letter-spacing: .18em; opacity: .65; } .pregame .pgm-chip b { font: 800 15px/1.1 var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pregame .pgm-shine { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.18) 48%, transparent 66%); transform: translateX(-100%); pointer-events: none; }
+.pregame[data-shot="match"] .pgm-shine { animation: bugSweep 1.1s ease-out 1.1s both; }
+@media (max-width: 700px) { .pregame .pgm-tape { grid-template-columns: 1fr 1fr; } .pregame .pgm-tape .pgm-mid { grid-column: 1 / -1; grid-row: 3; } .pregame .pgm-body { grid-template-columns: 1fr; } .pregame .pgm-nm { max-width: 34vw; } .pregame .pgm-ghost { font-size: 22vh; } }
+@media (prefers-reduced-motion: reduce) { .pregame .pgm * { animation: none !important; } }
 .pregame .pg-l3 { position: absolute; left: 4vw; bottom: calc(8vh + 24px); transform: translateX(-30px); display: flex; flex-direction: column; align-items: flex-start; }
 .pregame[data-shot="tunnel"] .pg-l3.tunnel, .pregame[data-shot="band"] .pg-l3.band, .pregame[data-shot="visit"] .pg-l3.visit { opacity: 1; transform: none; }
 .pregame .pg-l3.visit b { background: linear-gradient(90deg, var(--ac), rgba(8,10,14,0.92)); }
@@ -21179,6 +21258,37 @@ const Pregame = {
 
   /* ---------------- graphics ---------------- */
   rank(def) { return 1 + COLLEGE_TEAMS.filter(t => t.rating > def.rating).length; },
+  /* the matchup graphic while the cameras show off the stadium: one of three looks each game, animated in.
+     tape: the tale of the tape, both schools sliding in with their ranks, and their ratings racing out from VS;
+     split: the screen split on a diagonal in both schools' colors, giant ghosted ranks behind them;
+     card: a broadcast card with both teams stacked and the game's details beside them */
+  matchCard(rival) {
+    const H = this.H, A = this.A, m = this.m, V = this.V || {}, hi = this.hi, BI = (m && m.bugInfo) || {};
+    const esc2 = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const idx = (d) => d === H ? hi : 1 - hi;
+    const rk = (d) => { const r = BI.rank ? BI.rank[idx(d)] : this.rank(d); return r && r <= 25 ? r : 0; };
+    const rec = (d) => BI.rec ? BI.rec[idx(d)] : '';
+    const unit = (d, k) => { const T = m && m.teams && m.teams[idx(d)]; const L = T && T[k] ? T[k].filter(p => p && p.ovr) : []; return L.length ? Math.round(L.reduce((a, p) => a + p.ovr, 0) / L.length) : d.rating; };
+    const rows = [['OVR', A.rating, H.rating], ['OFF', unit(A, 'off'), unit(H, 'off')], ['DEF', unit(A, 'defn'), unit(H, 'defn')]];
+    const spread = Math.round(((H.rating - A.rating) * 1.4 + 2.5) * 2) / 2, fav = spread >= 0 ? H : A;
+    const line = Math.abs(spread) < 0.5 ? 'PICK \u2019EM' : `${fav.abbr} -${Math.abs(spread).toFixed(1)}`;
+    const ra = rk(A), rh = rk(H);
+    const head = rival ? (College.trophy(H, A) ? College.trophy(H, A).name.toUpperCase() : 'RIVALRY GAME') : ra && rh && ra <= 10 && rh <= 10 ? 'TOP-10 SHOWDOWN' : ra && rh ? 'RANKED MATCHUP' : A.rating - H.rating >= STORM.gap ? 'UPSET ALERT' : (ra || rh) ? 'RANKED ' + ((ra && !rh) ? 'ROAD TEST' : 'HOME STAND') : 'GAME DAY';
+    const badge = (r) => r ? `<span class="pgm-rk"><small>No.</small>${r}</span>` : '';
+    const v = this.mv = ['tape', 'split', 'card'][Math.floor(Math.random() * 3)];
+    if (v === 'tape') {
+      const side = (d, cls) => `<div class="pgm-side ${cls}"><div class="pgm-em">${Emblem.svg(d, 170)}${badge(rk(d))}</div><b>${esc2(d.school)}</b><em>${esc2(d.mascot)}</em><span>${rec(d) ? esc2(rec(d)) + ' · ' : ''}${esc2(d.tier)}</span></div>`;
+      const bars = rows.map(([k, a, h], n) => `<div class="pgm-row" style="--d:${0.9 + n * 0.18}s"><b class="${a > h ? 'up' : ''}">${a}</b><i class="l"><s style="--w:${Math.max(8, (a - 50) * 2)}%"></s></i><span>${k}</span><i class="r"><s style="--w:${Math.max(8, (h - 50) * 2)}%"></s></i><b class="${h > a ? 'up' : ''}">${h}</b></div>`).join('');
+      return `<div class="pg-match pgm pgm-tape"><div class="pgm-hd">${head}</div>${side(A, 'away')}<div class="pgm-mid"><div class="pgm-vs">VS</div>${bars}</div>${side(H, 'home')}<div class="pgm-ft"><span>LINE <b>${line}</b></span><span>${esc2(V.name || '')}</span><span>${this.kickoffTime()}</span></div></div>`;
+    }
+    if (v === 'split') {
+      const half = (d, cls) => `<div class="pgm-half ${cls}"><span class="pgm-ghost">${rk(d) ? '#' + rk(d) : esc2(d.abbr)}</span><div class="pgm-em">${Emblem.svg(d, 200)}</div><div class="pgm-nm">${badge(rk(d))}<b>${esc2(d.school)}</b><em>${esc2(d.mascot)}${rec(d) ? ' · ' + esc2(rec(d)) : ''}</em><span class="pgm-ovr">${d.rating} OVR</span></div></div>`;
+      return `<div class="pg-match pgm pgm-split">${half(A, 'away')}${half(H, 'home')}<div class="pgm-seam"><b>VS</b></div><div class="pgm-hd">${head}</div><div class="pgm-ft"><span>${esc2(V.name || '')}${V.cap ? ' · ' + esc2(V.cap) : ''}</span><span>LINE <b>${line}</b></span></div></div>`;
+    }
+    const trow = (d, n) => `<div class="pgm-tr" style="--tc:${Emblem.hex(d.jersey)};--d:${0.35 + n * 0.15}s">${rk(d) ? `<span class="pgm-rk2">${rk(d)}</span>` : '<span class="pgm-rk2 nr">NR</span>'}<span class="pgm-em">${Emblem.svg(d, 56)}</span><span class="pgm-tn"><b>${esc2(d.school)}</b><em>${esc2(d.mascot)}${rec(d) ? ' · ' + esc2(rec(d)) : ''}</em></span><span class="pgm-pill">${d.rating}<small>OVR</small></span></div>`;
+    const chip = (k, val, n) => `<div class="pgm-chip" style="--d:${0.75 + n * 0.12}s"><small>${k}</small><b>${val}</b></div>`;
+    return `<div class="pg-match pgm pgm-card"><div class="pgm-ch"><b>TONIGHT\u2019S MATCHUP</b><span>${head}</span></div><div class="pgm-body"><div class="pgm-teams">${trow(A, 0)}<div class="pgm-at">at</div>${trow(H, 1)}</div><div class="pgm-chips">${chip('KICKOFF', this.kickoffTime(), 0)}${chip('LINE', line, 1)}${chip('STADIUM', esc2(V.name || 'Home field'), 2)}${chip('CAPACITY', esc2(V.cap || '—'), 3)}</div></div><i class="pgm-shine"></i></div>`;
+  },
   kickoffTime() { return { day: 'NOON', night: '7:30 PM ET', morning: '11:00 AM ET', evening: '4:00 PM ET', lateDay: '3:30 PM ET', cloudy: 'NOON' }[Gfx.tod] || '7:30 PM ET'; },
   weatherLine() {
     const V = this.V || {}, wx = Gfx.weather || 'clear';
@@ -21226,7 +21336,7 @@ const Pregame = {
     el.innerHTML = `<i class="pg-lb t"></i><i class="pg-lb b"></i><i class="pg-fl"></i>
       <div class="pg-bug">${EV ? `<b>${EV.name.toUpperCase()}</b><span>${EV.round === EV.name ? 'TITLE GAME' : EV.round.toUpperCase()}</span>` : '<b>SATURDAY</b><span>KICKOFF</span>'}<i>LIVE</i></div>
       <div class="pg-fly">${EV ? `<div class="pg-evem">${Bowls.svg(EV, 150)}</div>` : ''}<div class="pg-kick">${EV ? `${EV.round}${EV.city ? ' · ' + EV.city : ''} · ` : ''}${this.kickoffTime()} · ${this.weatherLine()}</div><h1>${A.school} <small>${EV && EV.neutral ? 'vs' : 'at'}</small> ${H.school}</h1><div class="pg-ven">Live from ${V.name || 'the stadium'}${V.cap ? ` · ${V.cap} strong` : ''}${EV && EV.official === false && EV.type !== 'playoff' ? ' · Custom exhibition matchup' : ''}</div></div>
-      <div class="pg-match">${team(A, 'away')}<div class="pg-vs">${rival ? `<span class="pg-tag riv">${College.trophy(H, A) ? College.trophy(H, A).name.toUpperCase() : 'RIVALRY GAME'}</span>` : ''}${A.rating - H.rating >= STORM.gap ? '<span class="pg-tag up">UPSET ALERT</span>' : ''}<b>VS</b></div>${team(H, 'home')}</div>
+      ${this.matchCard(rival)}
       <div class="pg-l3 tunnel"><span class="pg-tg">${EV ? EV.name.toUpperCase() + ' · ' : ''}${MQ ? MQ.tag + ' · ' : ''}TAKING THE FIELD</span><b>Here come the ${H.mascot}!</b>${H.entrance ? `<em>${H.entrance}</em>` : ''}</div>
       <div class="pg-l3 visit"><span class="pg-tg">THE VISITORS</span><b>The ${A.mascot} take the field</b><em>${A.school} out of the visitors' ${{ corner: 'corner gate', side: 'tunnel', end: 'end-zone tunnel', gate: 'gate', house: 'fieldhouse' }[(this.E && this.E.away && this.E.away.kind) || 'side']}</em></div>
       <div class="pg-l3 band"><span class="pg-tg">IN THE STANDS</span>${AN ? `<b>“BEAT ARMY!” · “BEAT NAVY!”</b><em>The Corps of Cadets and the Brigade of Midshipmen, in formation, facing each other across the field</em>` : MQ && MQ.band ? `<b>${MQ.band[0]}</b><em>${MQ.band[1]}</em>` : `<b>${H.chant ? `“${H.chant}”` : `The pride of ${H.school}`}</b>${H.tradition ? `<em>${H.tradition}</em>` : ''}`}<em>${V.cap ? V.cap + ' fans' : 'A packed house'} · Stadium Pulse ${typeof PULSE_MAX !== 'undefined' && PULSE_MAX[H.abbr] ? PULSE_MAX[H.abbr] / 10 + '/10' : '—'}</em></div>
