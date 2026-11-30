@@ -3175,6 +3175,13 @@ class Player {
       else if (fx.arms === 'wave') { const q = this.showboat ? Math.sin(this.showboat.t * 9) : 0; L.copy(jt[J.LS]).addScaledVector(UP, 0.5).addScaledVector(r, -0.14 + 0.14 * q).addScaledVector(f, 0.06); }
       else if (fx.arms === 'fight') { L.copy(chest).addScaledVector(f, 0.42).addScaledVector(r, -0.18); }
       else if (fx.arms === 'ready') { L.copy(chest).addScaledVector(f, 0.36).addScaledVector(r, -0.24).addScaledVector(UP, -0.12); R.copy(chest).addScaledVector(f, 0.36).addScaledVector(r, 0.24).addScaledVector(UP, -0.12); }
+      // on the sideline: hands on hips, arms folded, sitting with hands on the knees or in the lap, cheering, clapping
+      else if (fx.arms === 'hips') { L.copy(jt[J.PEL]).addScaledVector(r, -0.21 * H).addScaledVector(UP, 0.12 * H).addScaledVector(f, 0.01); R.copy(jt[J.PEL]).addScaledVector(r, 0.21 * H).addScaledVector(UP, 0.12 * H).addScaledVector(f, 0.01); }
+      else if (fx.arms === 'cross') { L.copy(chest).addScaledVector(f, 0.17 * H).addScaledVector(r, 0.11 * H).addScaledVector(UP, -0.05 * H); R.copy(chest).addScaledVector(f, 0.2 * H).addScaledVector(r, -0.11 * H).addScaledVector(UP, -0.03 * H); }
+      else if (fx.arms === 'knees') { L.copy(jt[J.LK]).addScaledVector(UP, 0.06 * H).addScaledVector(f, 0.02 * H); R.copy(jt[J.RK]).addScaledVector(UP, 0.06 * H).addScaledVector(f, 0.02 * H); }
+      else if (fx.arms === 'lap') { const m = _p.h1.copy(jt[J.LK]).lerp(jt[J.RK], 0.5).lerp(jt[J.PEL], 0.45); L.copy(m).addScaledVector(r, -0.06 * H).addScaledVector(UP, 0.07 * H); R.copy(m).addScaledVector(r, 0.06 * H).addScaledVector(UP, 0.07 * H); }
+      else if (fx.arms === 'cheer') { const q = Math.sin((this._ps ? this._ps.idle : 0) * 7.5); L.copy(jt[J.LS]).addScaledVector(UP, (0.42 + 0.1 * q) * H).addScaledVector(r, -0.12 * H).addScaledVector(f, 0.05 * H); R.copy(jt[J.RS]).addScaledVector(UP, (0.42 - 0.1 * q) * H).addScaledVector(r, 0.12 * H).addScaledVector(f, 0.05 * H); }
+      else if (fx.arms === 'clap') { const q = Math.abs(Math.sin((this._ps ? this._ps.idle : 0) * 6)); L.copy(chest).addScaledVector(f, 0.3 * H).addScaledVector(UP, 0.06 * H).addScaledVector(r, -(0.02 + 0.1 * q) * H); R.copy(chest).addScaledVector(f, 0.3 * H).addScaledVector(UP, 0.06 * H).addScaledVector(r, (0.02 + 0.1 * q) * H); }
     }
     if (this.balance < 0.3 && !this.hasBall && !jbArms) { L.addScaledVector(r, -0.3).y += 0.25; R.addScaledVector(r, 0.3).y += 0.25; }
     const pole = _p.pole.copy(f).multiplyScalar(-0.6).addScaledVector(UP, -0.5);
@@ -13584,6 +13591,7 @@ Object.assign(Gfx, {
     // the Park: no team benches, chain gang or cameras (a pickup game keeps its officials; the Park itself has none)
     const parkM = Game.match && Game.match.o && Game.match.o.park, parkS = typeof Sandbox !== 'undefined' && Sandbox.park;
     for (const F of S.figs) {
+      if (F.real) F.real.sideline = !(F.off || parkS || parkM);
       if (F.off || parkS || (parkM && F.kind !== 'ref')) continue;
       if (F.fall) this.stepFall(F, dt);
       let px = 0, pz = 0;
@@ -13615,6 +13623,7 @@ Object.assign(Gfx, {
       F.ox = clamp(F.ox, -3, 3); F.oz = clamp(F.oz, -2.2, 2.2);
       const want = F.team >= 0 && S.cheer[F.team] > 0 && F.kind !== 'crew' ? 1 : 0;
       F.cheer += (want - F.cheer) * Math.min(1, dt * (want ? 5 : 2));
+      if (F.real && SideReal.pose(F, dt, S)) continue;
       this.figure(F, cnt);
     }
     for (const [im, n] of [[S.cyl, cnt.c], [S.box, cnt.b], [S.sph, cnt.s]]) { im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
@@ -15967,6 +15976,71 @@ const ENTRANCES = {
     away: { at: 'corner', sx: -1, sz: -1, mat: 'sandstone', hdr: 'flat' } },
   NIU: { home: { at: 'end', sx: -1, z: -10, w: 7, ht: 3.8, mat: 'brick', hdr: 'flat', deco: ['banners', 'lanterns', 'carpet', 'ivy'], light: 0xc99700, smoke: 0xeeeeee, fx: 'none', sign: 'PLAY LIKE A LEGEND TODAY', sign2: 'NORTHERN INDIANA' },
     away: { at: 'corner', sx: 1, sz: 1, mat: 'brick', hdr: 'flat' } },
+};
+
+/* ============================================================
+   SIDELINE PLAYERS: the men on the team benches and along the front of each team box are real players,
+   built exactly like the ones on the field (same body, uniform, helmet, gear and lighting) and posed by the
+   same pose code: weight shifting, watching the ball, hands on hips or arms folded, sitting on the bench,
+   cheering big plays. The sideline logic (where they stand, stepping aside, getting run over) still lives in
+   Gfx.stepSidelines: this only puts a real body where each figure is.
+   ============================================================ */
+const SideReal = {
+  list: [],
+  ROLES: ['WR', 'WR', 'WR', 'RB', 'TE', 'OL', 'OL', 'OL', 'DL', 'DL', 'LB', 'LB', 'CB', 'CB', 'S', 'QB', 'K'],
+  setup(match) {
+    this.list = [];
+    const S = Gfx.side; if (!S || !match || !Game.looks) return;
+    for (const F of S.figs) F.real = null;
+    const used = [new Set(), new Set()];
+    for (const p of match.all) if (used[p.team]) used[p.team].add(p.num);
+    let i = 0;
+    for (const F of S.figs) {
+      if (F.kind !== 'player' || !Game.looks[F.team]) continue;
+      const role = pick(this.ROLES); let num = 0, k = 0;
+      do { num = role === 'OL' || role === 'DL' ? 50 + Math.floor(Math.random() * 49) : 1 + Math.floor(Math.random() * 48); } while (used[F.team].has(num) && ++k < 60);
+      used[F.team].add(num);
+      const p = new Player(F.team, role, num, {});
+      p.slot = 'SL' + (i++); p.sideline = true;
+      if (typeof Looks !== 'undefined' && Looks.apply) Looks.apply(p, `side|${F.team}|${p.slot}|${Math.random()}`, null, null);
+      Gfx.makeView(p, Gear.resolve(Game.looks[F.team], p, false));
+      const v = Gfx.views.get(p); if (v && !F.helmet) v.noHelmet = true;   // helmet off: sitting or standing around between series
+      p.place(F.hx, F.hz, 0);
+      F.real = p; this.list.push(p);
+    }
+  },
+  /* one figure's body this frame. Returns true when the real body was posed (no blocky figure needed) */
+  pose(F, dt, S) {
+    const p = F.real; if (!p) return false;
+    if (Gfx.Q && Gfx.Q.q === 'low' && ((Gfx.frameN || 0) + p.id) & 1 && !F.fall) return true;   // Low graphics: pose every other frame
+    const t = S.t + F.seed * 10, w = Game.world;
+    const yaw = Math.atan2(F.face.x, F.face.z) + F.yaw;
+    let h = Math.atan2(Math.cos(yaw), Math.sin(yaw));
+    // most of them turn to follow the ball (some more than others)
+    if (w && w.ball && F.pose !== 'sit') { const b = w.ball.pos, bh = Math.atan2(b.z - F.hz, b.x - F.hx); h += wrapAng(bh - h) * (0.25 + 0.55 * F.seed); }
+    const wantH = h;
+    p.heading = F._h == null ? wantH : F._h + wrapAng(wantH - F._h) * Math.min(1, dt * 2.2); F._h = p.heading;
+    p.pos.set(F.hx + F.ox, 0, F.hz + F.oz); p.vel.set(0, 0, 0); p.y = 0; p.state = 'up';
+    const fx = p.fx;
+    fx.sitBack = 0; fx.leanS = 0; fx.leanF = 0; fx.crouch = 0; fx.twist = 0; fx.cadence = 1; fx.amp = 1; fx.arms = null; fx.plant = null; fx.hop = 0; fx.nod = 0; fx.look = 0;
+    const cheer = F.react && S.t < F.react.until ? 1 : F.cheer;
+    if (F.pose === 'sit') {
+      fx.crouch = 1.15; fx.sitBack = 0.35; fx.leanF = 0.1 + 0.08 * Math.sin(t * 0.4); fx.nod = 0.03;
+      fx.arms = cheer > 0.4 ? 'clap' : F.arms === 'lap' ? 'lap' : 'knees';
+    } else {
+      fx.arms = cheer > 0.4 ? (F.seed < 0.55 ? 'cheer' : 'clap') : F.arms === 'hips' ? 'hips' : F.arms === 'cross' ? 'cross' : null;
+      if (cheer > 0.4) fx.hop = 0.12 * cheer * Math.abs(Math.sin(t * 7.5));
+      fx.leanS = 0.025 * Math.sin(t * 0.35 + F.seed * 6);
+      fx.twist = 0.08 * Math.sin(t * 0.23 + F.seed * 4);
+    }
+    p.computePose(w ? w.ball : null, dt);
+    // knocked over by a player running out of bounds: tip the whole body over about the feet
+    if (F.fall) {
+      const T = Gfx.fallTilt(F), q = F.tq, P0 = p.pos;
+      if (T) for (const j of p.joints) { j.sub(P0).applyQuaternion(q).add(P0); j.y = Math.max(0.05, j.y + T * 0.12); }
+    }
+    return true;
+  },
 };
 
 const Entrance = {
@@ -33878,6 +33952,7 @@ const Game = {
       }
       Gfx.makeView(p, Gear.resolve(look, p, featured));
     }
+    SideReal.setup(m);   // real bodies for the players on the sidelines
     if (o.career) {
       const cp = careerP; humans[0].locked = cp; this.careerP = cp;
       CareerStats.reset(cp); RoadStats.reset(o.road ? cp : null);
@@ -34096,7 +34171,9 @@ const Game = {
     if (Sandbox.park) Park.tags();
     if (!Replay.active) {
       Storm.pose();   // a hoisted quarterback rides on the crowd's shoulders
-      for (const [p, v] of Gfx.views) Gfx.updateView(v, p.joints, !p.ghost && w.players.includes(p));
+      // sideline players on Low graphics: each body refreshes every other frame (they're standing around)
+      const fN = Gfx.frameN = (Gfx.frameN || 0) + 1, halfSide = Gfx.Q && Gfx.Q.q === 'low';
+      for (const [p, v] of Gfx.views) { if (p.sideline && halfSide && ((fN + p.id) & 1) && v.root.visible) continue; Gfx.updateView(v, p.joints, !p.ghost && (p.sideline || w.players.includes(p))); }
       const b = w.ball, bm = Gfx.ballMesh;
       bm.visible = (b.state !== 'dead' || (this.match && this.match.play && this.match.play.kind === 'kickoff')) && !(this.match && this.match.phase === 'toss');
       bm.position.copy(b.pos); bm.quaternion.copy(b.q);
