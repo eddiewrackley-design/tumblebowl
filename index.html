@@ -12198,7 +12198,7 @@ const Scuffle = {
     const T = m.teamDefs, rival = !!(T && College.rivals(T[0], T[1]));
     const spicy = !!(pl.bigHitBy || pl.sackBy || pl.td || pl.intBy || pl.fumRecBy || pl.tflBy);
     const close = m.quarter >= 4 && Math.abs(m.score[0] - m.score[1]) <= 8;
-    const odds = Math.min(0.8, (rival ? 0.45 : 0.12) + (spicy ? 0.15 : 0) + (close ? 0.1 : 0));
+    const odds = Math.min(0.7, (rival ? 0.42 : 0.2) + (spicy ? 0.06 : 0) + (close ? 0.06 : 0));   // any play can start it, not just the big ones
     if (!chance(odds)) return;
     this.pend = { t: 0.55 + Math.random() * 0.3, rival, play: pl };
   },
