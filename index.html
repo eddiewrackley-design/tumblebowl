@@ -1330,6 +1330,11 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 @media (max-height: 520px) { .mu-signs { display: none; } .mu-name { bottom: 52px; } .mu-who { bottom: 14px; } .mu-rat div { width: 44px; } .mu-rat b { font-size: 20px; } .mu-badge { width: 92px; } .mu-modes button { padding: 5px 8px; } .mu-name b { font-size: 40px; } }
 @media (prefers-reduced-motion: reduce) { .mu-helm img, .mu-helm svg, .mu-panel { animation: none !important; } }
 
+/* suggested plays (the first page of the call sheet) */
+#ovCall .card.sugg { border-color: #f5c518; box-shadow: 0 0 0 1px rgba(245,197,24,0.35) inset; position: relative; }
+#ovCall .card.sugg .d { color: #f5c518; font-weight: 700; }
+#ovCall .sbadge { position: absolute; top: 8px; right: 8px; font: 900 10px/1 "Barlow Semi Condensed", Arial, sans-serif; letter-spacing: 0.12em; background: #f5c518; color: #111; padding: 3px 6px; border-radius: 4px; z-index: 1; }
+#ovCall .sugg-note { margin: 0 0 10px; font-size: 13px; opacity: 0.8; grid-column: 1 / -1; }
 /* ---------- loading screen (before every game): the matchup, your controls, a tip, Space to skip ---------- */
 #tbLoad { position: fixed; inset: 0; z-index: 120; display: grid; grid-template-rows: auto 1fr auto; color: #eef1ea; font-family: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif; background: #07090c; overflow: hidden; }
 #tbLoad .ld-bg { position: absolute; inset: 0; background: center / cover no-repeat; filter: saturate(0.85) brightness(0.42) blur(2px); transform: scale(1.06); animation: ldPan 22s linear forwards; }
@@ -8362,11 +8367,64 @@ class Match {
   /* the play-call screen in pages: one per formation on offense (punt and field goal on every page on fourth
      down), coverage and pressure on defense */
   callPages(side) {
-    if (side === 'def') return DEF_PAGES.map(pg => ({ name: pg.name, opts: DEFBOOK.filter(d => d.grp === pg.id) }));
+    const sug = this.suggested(side), lead = sug && sug.opts.length ? [{ name: 'Suggested', opts: sug.opts, sugg: true }] : [];
+    if (side === 'def') return lead.concat(DEF_PAGES.map(pg => ({ name: pg.name, opts: DEFBOOK.filter(d => d.grp === pg.id) })));
     if (this.parkOne()) return [{ name: 'Routes', opts: PARK_ROUTES }];
     if (this.o.park) { const B = this.parkBook(); return FORM_ORDER.map(f => ({ name: FORM_INFO[f].name, opts: B.filter(p => (p.page || p.form) === f) })).filter(pg => pg.opts.length); }
     const extra = this.offOptions().filter(o => o.type === 'punt' || o.type === 'fg');
-    return FORM_ORDER.map(f => ({ name: FORM_INFO[f].name, opts: PLAYBOOK.filter(p => (p.page || p.form) === f).concat(extra) }));
+    return lead.concat(FORM_ORDER.map(f => ({ name: FORM_INFO[f].name, opts: PLAYBOOK.filter(p => (p.page || p.form) === f).concat(extra) })));
+  }
+  /* SUGGESTED PLAYS: what the coaching staff would call here (down, distance, field position, clock, score, what's
+     been working and what the other side keeps showing). The staff's own play-calling is asked many times over and
+     its three favorites come back, each with the reason. Worked out once per call. */
+  suggested(side) {
+    if (this.o.park || this.o.practice || (this.parkOne && this.parkOne()) || this.twoPointPending) return null;
+    const key = [this.poss, this.down, this.togo, this.spot, this.quarter, Math.round(this.clock), this.score.join(':'), side].join('|');
+    const C = this._sugg || (this._sugg = {});
+    if (C[side] && C[side].key === key) return C[side];
+    const tally = new Map(), N = 60;
+    const offAll = side === 'off' ? PLAYBOOK.concat(this.offOptions()) : DEFBOOK;
+    for (let i = 0; i < N; i++) {
+      let c; try { c = side === 'off' ? this.cpuOffCall() : this.cpuDefCall(1 - this.poss); } catch (e) { c = null; }
+      if (!c || c.type === 'spike' && side !== 'off') continue;
+      const real = offAll.find(o => o.id === c.id) || c;
+      const t = tally.get(real.id) || { o: real, n: 0 }; t.n++; tally.set(real.id, t);
+    }
+    const top = [...tally.values()].sort((a, b) => b.n - a.n).slice(0, 3).map(t => t.o);
+    const why = {};
+    for (const o of top) why[o.id] = side === 'off' ? this.suggWhyOff(o) : this.suggWhyDef(o);
+    return (C[side] = { key, opts: top, why });
+  }
+  suggWhyOff(o) {
+    const togo = this.togo, down = this.down, lead = this.score[this.poss] - this.score[1 - this.poss], late = this.quarter === 4 && this.clock < 300;
+    const R = Object.values(o.routes || {}), OUTS = ['out', 'corner', 'comeback', 'fade', 'go', 'wheel', 'sail'];
+    if (o.type === 'fg') return 'In range: take the points';
+    if (o.type === 'punt') return 'Fourth down: flip the field';
+    if (o.type === 'spike') return 'Stop the clock';
+    if (late && lead < 0 && R.some(r => OUTS.includes(r))) return 'Clock’s running: work the sideline';
+    if (this.quarter === 4 && lead > 0 && o.type === 'run') return 'Protect the lead: keep it on the ground';
+    if (o.type === 'run' && (togo <= 2 || this.spot >= 96)) return 'Short yardage: run behind the big men';
+    if (o.type === 'run') return down === 1 ? 'Stay ahead of the chains' : 'Run it at them';
+    if (togo >= 8 && down >= 2 && (o.drop >= 5 || R.filter(r => ['go', 'post', 'corner', 'seam'].includes(r)).length >= 2)) return 'Long yardage: push it past the sticks';
+    const blitzes = (this.defLog && this.defLog[1 - this.poss] || []).filter(g => g === 'pressure').length;
+    if (blitzes >= 3 && o.drop <= 3) return 'They keep blitzing: get it out quick';
+    if (this.spot >= 80) return 'Red zone: a shot at the end zone';
+    if (o.drop <= 3) return 'Quick game: easy yards';
+    if (down === 1) return 'First down: take a shot downfield';
+    return 'Take what the defense gives you';
+  }
+  suggWhyDef(d) {
+    const lead = this.score[1 - this.poss] - this.score[this.poss], late = this.quarter >= 4 && this.clock < 90;
+    const id = d.id;
+    if (id === 'goalline') return 'Short yardage: load the box';
+    if (id === 'prevent') return late && lead > 0 ? 'Protect the lead: keep it in front' : 'Long yardage: nothing deep';
+    if (id === 'blitz' || id === 'fire' || id === 'cbblitz') return 'Passing down: bring pressure';
+    if (((this.deepBurns && this.deepBurns[1 - this.poss]) || 0) > 0 && ['c4', 'c2m', 'tampa2', 'c6'].includes(id)) return 'They’ve hit you deep: keep a lid on it';
+    if (id === 'c1') return 'Tight man coverage, a safety over the top';
+    if (id === 'c3') return 'Balanced: three deep, four under';
+    if (id === 'c4') return 'Four deep: take away the big play';
+    if (id === 'c2' || id === 'tampa2') return 'Two deep: squeeze the throws underneath';
+    return 'A good call for this down and distance';
   }
   cpuOffCall() {
     const togo = this.togo, down = this.down;
@@ -36128,6 +36186,8 @@ const UI = {
       const side = m.poss === h.team ? 'off' : 'def';
       if (m.pendingCalls[side]) continue;
       const pages = m.callPages(side), pg = h.callPage || (h.callPage = { off: 0, def: 0 });
+      // a new snap opens on the Suggested page
+      const sg = m.suggested(side); if (sg && h._sk !== sg.key) { h._sk = sg.key; pg[side] = 0; }
       if (pg[side] >= pages.length) pg[side] = 0;
       sections.push({ h, side, opts: pages[pg[side]].opts, pages, page: pg[side] });
     }
@@ -36140,7 +36200,9 @@ const UI = {
       const cur = s.side === 'off' && edit ? `<div class="call-edit"><span>Changing from <b>${m.callEdit.call.name}</b></span><button class="ghost" id="callKeep">Keep ${m.callEdit.call.name} <kbd>Tab</kbd></button></div>` : '';
       const noPad = s.h.label === 'P2' && sections.length > 1 ? ' · no number pad? pick after Player 1 with 1–9' : '';
       html += `<h2>${s.side === 'off' ? (edit ? 'Change the play' : 'Call the play') : 'Call the coverage'}${Game.humans.length > 1 ? ' · ' + s.h.label : ''}</h2><p class="sub">${sit}${noPad}</p>${cur}<div class="ptabs">${s.pages.map((pg, k) => `<button class="ptab${k === s.page ? ' on' : ''}" data-side="${s.side}" data-team="${s.h.team}" data-pg="${k}">${pg.name}<small>${pg.opts.filter(o => o.type !== 'punt' && o.type !== 'fg').length}</small></button>`).join('')}<span class="phint">${s.h.label === 'P2' ? '↑ ↓' : 'W / S'} ${s.side === 'off' ? 'formation' : 'page'}</span></div><div class="cards">`;
-      s.opts.forEach((o, i) => { html += `<button class="card${edit && s.side === 'off' && o.id === m.callEdit.call.id ? ' cur' : ''}" data-side="${s.side}" data-i="${i}"><span class="k">${keys}${i + 1}</span><canvas width="320" height="200" data-play="${o.id}" data-side="${s.side}"></canvas><span class="n">${o.name}</span><span class="d">${o.tip || ''}</span></button>`; });
+      const SG = s.pages[s.page] && s.pages[s.page].sugg ? m.suggested(s.side) : null;
+      if (SG) html += `<p class="sugg-note">The coaching staff’s picks for ${esc(m.downText())}. ${s.h.label === 'P2' ? '↑ ↓' : 'W / S'} for the full playbook.</p>`;
+      s.opts.forEach((o, i) => { html += `<button class="card${edit && s.side === 'off' && o.id === m.callEdit.call.id ? ' cur' : ''}${SG ? ' sugg' : ''}" data-side="${s.side}" data-i="${i}"><span class="k">${keys}${i + 1}</span>${SG ? `<span class="sbadge">${i === 0 ? '★ TOP PICK' : 'SUGGESTED'}</span>` : ''}<canvas width="320" height="200" data-play="${o.id}" data-side="${s.side}"></canvas><span class="n">${o.name}</span><span class="d">${SG && SG.why[o.id] ? esc(SG.why[o.id]) : o.tip || ''}</span></button>`; });
       html += '</div>';
     }
     html += '</div>';
