@@ -1225,6 +1225,100 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .tut-lv b em { font-style: normal; font-family: var(--f-body); font-size: 12px; font-weight: 600; color: var(--good); margin-left: 6px; letter-spacing: 0; }
 .tut-lv span span { display: block; color: var(--dim); font-size: 13.5px; line-height: 1.4; }
 .tut-lv .tut-list { margin-top: 4px; font-size: 12px; color: #b9c3bb; }
+/* ---------- Quick Match matchup screen ---------- */
+#ovMatchup { position: fixed; inset: 0; z-index: 60; background: #0b0d10; color: #f2f2ee; font-family: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif; overflow: hidden; }
+.mu { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr minmax(240px, 22vw) 1fr; grid-template-rows: 1fr auto; }
+.mu-half { position: relative; overflow: hidden; cursor: pointer; padding: clamp(14px, 3vh, 30px) clamp(16px, 3vw, 40px); min-width: 0; min-height: 0; }
+.mu-half .mu-bg { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 35%, color-mix(in srgb, var(--c) 78%, #fff 6%), color-mix(in srgb, var(--c) 55%, #000) 70%), var(--c); opacity: 0.92; }
+.mu-half .mu-bg::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,0.03) 0 2px, transparent 2px 9px), linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.55)); }
+.mu-half > .mu-label, .mu-half > .mu-rat { position: relative; z-index: 1; }
+.mu-half > .mu-name, .mu-half > .mu-who, .mu-half > .mu-signs { z-index: 2; }
+.mu-half.home { text-align: right; }
+.mu-half.sel .mu-bg { filter: brightness(1.12); }
+.mu-label { font: 900 clamp(22px, 2.6vw, 34px)/1 "Big Shoulders Display", Impact, sans-serif; letter-spacing: 0.04em; text-shadow: 0 2px 10px rgba(0,0,0,0.4); }
+.mu-rat { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; align-items: flex-start; }
+.mu-half.home .mu-rat { align-items: flex-end; }
+.mu-rat div { width: 58px; background: #f2f2ee; color: #111; text-align: center; padding: 4px 0 3px; box-shadow: 0 4px 10px rgba(0,0,0,0.35); }
+.mu-rat div.dim { background: rgba(242,242,238,0.5); }
+.mu-rat b { display: block; font: 900 28px/1 "Big Shoulders Display", Impact, sans-serif; } .mu-rat span { font-size: 10px; letter-spacing: 0.14em; font-weight: 800; }
+.mu-helm { position: absolute; top: 4%; width: min(34vw, 50vh * 1.27, 560px); aspect-ratio: 560 / 440; perspective: 900px; pointer-events: none; }
+.mu-half.away .mu-helm { right: 2%; } .mu-half.home .mu-helm { left: 2%; }
+.mu-helm img, .mu-helm svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 22px 28px rgba(0,0,0,0.55)); }
+.mu-helm.spinD img, .mu-helm.spinD svg { animation: muSpinD 0.5s cubic-bezier(.2,.8,.3,1); } .mu-helm.spinU img, .mu-helm.spinU svg { animation: muSpinU 0.5s cubic-bezier(.2,.8,.3,1); }
+@keyframes muSpinD { from { transform: rotateY(-100deg) translateY(-20px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes muSpinU { from { transform: rotateY(100deg) translateY(20px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+.mu-name { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 17vh, 150px) + 48px); display: flex; align-items: center; gap: 12px; }
+.mu-half.away .mu-name { justify-content: flex-end; padding-right: 6%; } .mu-half.home .mu-name { flex-direction: row-reverse; justify-content: flex-end; padding-left: 6%; }
+.mu-name b { display: block; font: 900 clamp(40px, 5.4vw, 76px)/0.9 "Big Shoulders Display", Impact, sans-serif; text-shadow: 0 3px 14px rgba(0,0,0,0.45); }
+.mu-name em { display: block; font: 900 clamp(18px, 2.2vw, 30px)/1 "Big Shoulders Display", Impact, sans-serif; font-style: normal; text-transform: uppercase; }
+.mu-arrows { display: flex; flex-direction: column; gap: 6px; }
+.mu-arrows button { background: none; border: 0; color: #fff; font-size: 18px; cursor: pointer; padding: 2px 6px; opacity: 0.85; } .mu-arrows button:hover { opacity: 1; transform: scale(1.15); }
+.mu-who { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 17vh, 150px) + 10px); display: flex; align-items: center; gap: 10px; }
+.mu-half.away .mu-who { justify-content: flex-end; padding-right: 6%; } .mu-half.home .mu-who { padding-left: 6%; }
+.mu-head { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.45); padding: 3px 9px 3px 5px; border-radius: 999px; font-size: 12px; letter-spacing: 0.08em; }
+.mu-rd { font-size: 12px; font-weight: 900; letter-spacing: 0.14em; background: #4fd17a; color: #0b0d10; padding: 3px 9px; border-radius: 4px; } .mu-rd.sel { background: #f2f2ee; }
+.mu-signs { position: absolute; bottom: 0; left: clamp(16px, 3vw, 40px); right: clamp(16px, 3vw, 40px); height: clamp(96px, 17vh, 150px); display: flex; gap: 18px; align-items: flex-end; }
+.mu-half.home .mu-signs { justify-content: flex-end; }
+.mu-sign { display: grid; place-items: center; position: relative; padding-bottom: 22px; }
+.mu-sign::after { content: ""; position: absolute; bottom: 0; width: 6px; height: 24px; background: #c9b28a; left: calc(50% - 3px); }
+.mu-sign.em svg { width: 72px; height: 72px; }
+.mu-sign.word { font: 900 italic 24px/1 "Big Shoulders Display", Impact, sans-serif; color: var(--t); background: var(--c); padding: 12px 16px 34px; border: 3px solid var(--t); text-transform: uppercase; box-shadow: 0 6px 14px rgba(0,0,0,0.35); }
+.mu-sign.word::after { bottom: -24px; }
+.mu-mid { position: relative; background: #121418; display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2.2vh, 22px); padding: clamp(14px, 3vh, 30px) 10px; z-index: 2;
+  background-image: radial-gradient(rgba(255,255,255,0.035) 1px, transparent 1.4px); background-size: 7px 7px; box-shadow: 0 0 0 0 transparent; }
+.mu-mid::before, .mu-mid::after { content: ""; position: absolute; top: 0; bottom: 0; width: 16px; background: #121418; }
+.mu-mid::before { left: -10px; clip-path: polygon(40% 0, 100% 0, 100% 100%, 30% 100%, 70% 94%, 20% 88%, 60% 80%, 10% 72%, 55% 64%, 25% 56%, 70% 48%, 15% 40%, 60% 32%, 20% 24%, 65% 16%, 25% 8%); }
+.mu-mid::after { right: -10px; clip-path: polygon(0 0, 60% 0, 75% 8%, 35% 16%, 80% 24%, 40% 32%, 85% 40%, 30% 48%, 75% 56%, 45% 64%, 90% 72%, 40% 80%, 80% 88%, 30% 94%, 70% 100%, 0 100%); }
+.mu-swap { background: #f2f2ee; color: #111; border: 0; font: 900 15px/1 "Barlow Semi Condensed", Arial, sans-serif; letter-spacing: 0.1em; padding: 9px 14px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.mu-swap kbd { background: #111; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+.mu-badge { width: clamp(120px, 12vw, 170px); aspect-ratio: 1 / 1.12; background: linear-gradient(160deg, #23272e, #0b0d10); border: 4px solid #f2f2ee; clip-path: polygon(50% 0, 100% 14%, 100% 62%, 50% 100%, 0 62%, 0 14%); display: grid; place-content: center; text-align: center; }
+.mu-badge b, .mu-badge span { font: 900 clamp(24px, 2.4vw, 34px)/0.95 "Big Shoulders Display", Impact, sans-serif; } .mu-badge span { color: #f5c518; }
+.mu-title { font-size: 14px; text-align: center; opacity: 0.85; max-width: 100%; }
+.mu-modes { display: flex; flex-direction: column; gap: 8px; width: 100%; border-top: 1px solid rgba(255,255,255,0.25); padding-top: 14px; }
+.mu-modes button { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); border: 2px solid transparent; color: #f2f2ee; padding: 7px 10px; border-radius: 8px; cursor: pointer; font: 800 14px/1 "Barlow Semi Condensed", Arial, sans-serif; letter-spacing: 0.08em; }
+.mu-modes button span { margin-left: 4px; } .mu-modes button kbd { margin-left: auto; font-size: 11px; opacity: 0.7; }
+.mu-modes button.on { border-color: #f2f2ee; background: rgba(255,255,255,0.12); }
+.mu-modes .mu-head { padding: 2px 4px; background: none; } .mu-modes .mu-head b { display: none; }
+.mu-panel { position: absolute; bottom: 12px; width: min(360px, 88%); background: rgba(10,12,16,0.9); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 12px; z-index: 5; text-align: left; backdrop-filter: blur(6px); box-shadow: 0 18px 40px rgba(0,0,0,0.5); animation: muPanel 0.22s ease-out; cursor: default; }
+.mu-half.away .mu-panel { left: clamp(16px, 3vw, 40px); } .mu-half.home .mu-panel { right: clamp(16px, 3vw, 40px); }
+@keyframes muPanel { from { transform: translateY(14px); opacity: 0; } }
+.mu-panel h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.75; }
+.mu-item { display: flex; justify-content: space-between; align-items: center; width: 100%; background: transparent; border: 0; color: #e8eae6; padding: 10px 10px; border-radius: 6px; font: 700 16px/1.1 "Barlow Semi Condensed", Arial, sans-serif; cursor: pointer; text-align: left; gap: 10px; }
+.mu-item.on { background: #f2f2ee; color: #111; } .mu-item.go span { font-weight: 900; letter-spacing: 0.06em; } .mu-item.go.on { background: #4fd17a; }
+.mu-item em { font-style: normal; display: flex; align-items: center; gap: 8px; white-space: nowrap; } .mu-item em i { font-style: normal; font-weight: 900; padding: 0 4px; }
+.mu-panel small { display: block; margin-top: 8px; font-size: 11px; opacity: 0.6; letter-spacing: 0.06em; }
+.mu-prog { position: absolute; inset: 8% 6% 12%; z-index: 8; overflow: auto; background: rgba(10,12,16,0.96); border-radius: 12px; padding: 16px; }
+.mu-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; padding: 10px 16px; background: #0b0d10; font-size: 13px; z-index: 3; }
+.mu-foot kbd, .mo-keys kbd { background: #23272e; border: 1px solid #3a4552; border-radius: 4px; padding: 1px 6px; font: 800 12px/1.5 "Barlow Semi Condensed", Arial, sans-serif; color: #fff; }
+/* game options */
+.mo { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr auto; padding: clamp(14px, 3vh, 28px) clamp(16px, 5vw, 70px); gap: 14px; background: #0d1014; }
+.mo-bg { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, var(--ca) 55%, #000) 0%, #0d1014 45%, #0d1014 55%, color-mix(in srgb, var(--ch) 55%, #000) 100%); }
+.mo-bg span { position: absolute; top: 50%; transform: translateY(-50%); opacity: 0.35; } .mo-bg .a { left: -4%; } .mo-bg .h { right: -4%; }
+.mo-bg span svg { width: min(36vw, 420px); height: auto; }
+.mo > *:not(.mo-bg) { position: relative; }
+.mo-top { display: flex; align-items: center; justify-content: center; gap: 10px; font: 900 clamp(18px, 2.2vw, 26px)/1 "Big Shoulders Display", Impact, sans-serif; letter-spacing: 0.08em; }
+.mo-card { justify-self: center; width: min(980px, 100%); display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); background: rgba(12,14,18,0.88); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; overflow: hidden; align-self: center; backdrop-filter: blur(6px); }
+.mo-list { padding: 10px; display: flex; flex-direction: column; gap: 2px; max-height: 62vh; overflow: auto; }
+.mo-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; background: transparent; border: 0; color: #e8eae6; padding: 11px 14px; border-radius: 6px; font: 700 15px/1.1 "Barlow Semi Condensed", Arial, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; text-align: left; }
+.mo-row.on { background: #f2f2ee; color: #111; outline: 2px solid #f2f2ee; outline-offset: 1px; }
+.mo-row em { font-style: normal; display: flex; align-items: center; gap: 10px; white-space: nowrap; } .mo-row em i { font-style: normal; font-weight: 900; opacity: 0.0; } .mo-row.on em i { opacity: 1; }
+.mo-desc { border-left: 1px solid rgba(255,255,255,0.1); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.mo-desc h4 { margin: 0; font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; } .mo-desc p { margin: 0; opacity: 0.8; font-size: 15px; line-height: 1.4; }
+.mo-ev { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; } .mo-ev svg { grid-row: 1 / 3; width: 64px; height: auto; } .mo-ev span { font-size: 13px; opacity: 0.7; }
+.mo-match { margin-top: auto; display: flex; align-items: center; gap: 10px; justify-content: center; opacity: 0.9; } .mo-match svg { width: 46px; height: 46px; }
+.mo-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mo-start { background: #f5c518; color: #111; border: 0; font: 900 clamp(20px, 2.4vw, 28px)/1 "Big Shoulders Display", Impact, sans-serif; letter-spacing: 0.08em; padding: 14px 46px; border-radius: 8px; cursor: pointer; box-shadow: 0 10px 26px rgba(0,0,0,0.45); }
+.mo-start.on { outline: 3px solid #fff; outline-offset: 3px; }
+.mo-keys { font-size: 13px; opacity: 0.75; }
+@media (max-width: 820px) {
+  .mu { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto; } .mu-mid { grid-column: 1 / -1; grid-row: 1; flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 8px; gap: 10px; }
+  .mu-mid::before, .mu-mid::after, .mu-badge, .mu-title { display: none; } .mu-modes { flex-direction: row; width: auto; border: 0; padding: 0; }
+  .mu-helm { width: 80%; top: 18%; } .mu-signs { display: none; } .mu-rat div { width: 46px; } .mu-rat b { font-size: 22px; }
+  .mo-card { grid-template-columns: 1fr; } .mo-desc { display: none; }
+}
+@media (max-height: 520px) { .mu-signs { display: none; } .mu-name { bottom: 52px; } .mu-who { bottom: 14px; } .mu-rat div { width: 44px; } .mu-rat b { font-size: 20px; } .mu-badge { width: 92px; } .mu-modes button { padding: 5px 8px; } .mu-name b { font-size: 40px; } }
+@media (prefers-reduced-motion: reduce) { .mu-helm img, .mu-helm svg, .mu-panel { animation: none !important; } }
+
 /* ---------- loading screen (before every game): the matchup, your controls, a tip, Space to skip ---------- */
 #tbLoad { position: fixed; inset: 0; z-index: 120; display: grid; grid-template-rows: auto 1fr auto; color: #eef1ea; font-family: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif; background: #07090c; overflow: hidden; }
 #tbLoad .ld-bg { position: absolute; inset: 0; background: center / cover no-repeat; filter: saturate(0.85) brightness(0.42) blur(2px); transform: scale(1.06); animation: ldPan 22s linear forwards; }
@@ -22092,6 +22186,266 @@ const TeamSelect = {
 };
 
 /* ============================================================
+   QUICK MATCH: the matchup screen. Away on the left, home on the right, each team's own SpeedFlex helmet
+   side-on in the middle of its half. ↑/↓ (W/S) turns through the schools on your side; the middle picks one or
+   two players; SWAP (Tab) trades sides. A red head is Player 1, blue Player 2, grey the CPU. Enter (Player 1)
+   and Shift (Player 2) open a panel beside your team for uniforms and readying up; then the game options.
+   ============================================================ */
+const HelmetArt = {
+  r: null, cache: new Map(),
+  /* a side view of the team's helmet. facing: 1 = facing right, -1 = facing left */
+  url(def, set, facing) {
+    const ready = typeof Gear !== 'undefined' && Gear.glbReady && Gear.glbReady('speedflex');
+    const key = [def.abbr || def.name, set, facing, ready ? 1 : 0].join('|');
+    if (this.cache.has(key)) return this.cache.get(key);
+    let url = '';
+    try {
+      const W = 560, H = 440;
+      if (!this.r) { const c = document.createElement('canvas'); this.r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); this.r.outputEncoding = THREE.sRGBEncoding; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.1; }
+      const R = this.r; R.setPixelRatio(1); R.setSize(W, H, false);
+      const p = new Player(0, 'WR', 1, {}); p.H = 1;
+      const L = Gear.defaults(def, set === 'auto' ? 'home' : set);
+      if (L.helmet) L.helmet.model = 'speedflex';
+      const v = { root: new THREE.Group(), p, batched: false };
+      Gear.build(v, p, Gear.resolve(L, p, false));
+      const hg = v.helmet, sc = new THREE.Scene();
+      sc.add(hg); hg.position.set(0, 0, 0); hg.quaternion.identity(); hg.scale.setScalar(1); hg.updateMatrixWorld(true);
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x2a2f38, 0.9));
+      const k1 = new THREE.DirectionalLight(0xffffff, 1.6); k1.position.set(-facing * 2, 3, 3); sc.add(k1);
+      const k2 = new THREE.DirectionalLight(0xbfd4ff, 0.9); k2.position.set(facing * 3, 1.5, -2.5); sc.add(k2);
+      const box = new THREE.Box3().setFromObject(hg), ctr = box.getCenter(new V3()), size = box.getSize(new V3());
+      // side-on, a touch from the front and above, so the facemask reads
+      const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 100), d = Math.max(size.x, size.y, size.z) * 3.1;
+      cam.position.set(ctr.x - facing * d * 0.96, ctr.y + d * 0.12, ctr.z + d * 0.3); cam.lookAt(ctr);
+      R.setClearColor(0x000000, 0); R.render(sc, cam);
+      url = R.domElement.toDataURL('image/png');
+    } catch (e) { url = ''; }
+    if (url && ready) this.cache.set(key, url);
+    return url;
+  },
+};
+
+const Matchup = {
+  el: null, stage: 'teams', panel: [null, null], ready: [false, false], spin: [0, 0], cursor: null, optI: 0,
+  S() { return Game.settings; },
+  open() {
+    const S = this.S();
+    if (S.myTeam == null) S.myTeam = 0;
+    if (S.oppTeam == null || S.oppTeam === S.myTeam) S.oppTeam = (S.myTeam + 4) % COLLEGE_TEAMS.length;
+    if (!S.p1Side) S.p1Side = 'home';
+    if (!this.el) {
+      this.el = document.createElement('div'); this.el.id = 'ovMatchup'; this.el.className = 'ov'; this.el.hidden = true; document.body.appendChild(this.el);
+      window.addEventListener('keydown', (e) => { if (this.isOpen()) this.key(e); }, true);
+    }
+    $('ovMenu').hidden = true; this.el.hidden = false;
+    this.stage = 'teams'; this.panel = [null, null]; this.ready = [false, false]; this.cursor = null; this.prog = null;
+    this.render();
+  },
+  isOpen() { return !!(this.el && !this.el.hidden); },
+  close() { if (this.el) this.el.hidden = true; },
+  two() { return this.S().opp === 'p2'; },
+  /* which team index sits on a side, and who's playing it */
+  sideTeam(side) { const S = this.S(); return (side === S.p1Side) ? S.myTeam : S.oppTeam; },
+  sideWho(side) { return side === this.S().p1Side ? 'p1' : this.two() ? 'p2' : 'cpu'; },
+  sideOf(who) { const S = this.S(); return who === 'p1' ? S.p1Side : S.p1Side === 'home' ? 'away' : 'home'; },
+  uniOf(side) {
+    const S = this.S();
+    if (side === S.p1Side) return S.uniform === 'alt' ? 'alt' : side;
+    return S.oppUni && S.oppUni !== 'auto' ? S.oppUni : side;
+  },
+  /* turn through the schools on one side (never the one already on the other side) */
+  turn(side, d) {
+    const S = this.S(), n = COLLEGE_TEAMS.length, mine = side === S.p1Side, other = mine ? S.oppTeam : S.myTeam;
+    let i = ((mine ? S.myTeam : S.oppTeam) + d + n) % n; if (i === other) i = (i + d + n) % n;
+    if (mine) S.myTeam = i; else S.oppTeam = i;
+    this.spin[side === 'away' ? 0 : 1] = d; Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
+  },
+  swap() {
+    const S = this.S();
+    S.p1Side = S.p1Side === 'home' ? 'away' : 'home';
+    [S.myTeam, S.oppTeam] = [S.oppTeam, S.myTeam];   // the teams stay on their sides; the players change sides
+    const u1 = S.uniform, u2 = S.oppUni; S.uniform = u2 && u2 !== 'auto' ? u2 : S.p1Side; S.oppUni = u1 === 'alt' ? 'alt' : 'auto';
+    if (S.uniform !== 'alt') S.uniform = S.p1Side;
+    this.panel = [null, null]; this.ready = [false, false]; this.cursor = null;
+    Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
+  },
+  setPlayers(n) {
+    const S = this.S(); S.opp = n === 2 ? 'p2' : 'cpu'; this.panel = [null, null]; this.ready = [false, false]; this.cursor = null;
+    Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
+  },
+  /* ---------- the panel beside a player's team: uniforms, the locker room, the program, ready ---------- */
+  items(who) {
+    const S = this.S(), side = this.sideOf(who), two = this.two();
+    const L = [{ k: 'uni', label: 'Uniform', opts: [['home', 'Home'], ['away', 'Away'], ['alt', 'Alternate']], val: who === 'p2' ? (S.oppUni && S.oppUni !== 'auto' ? S.oppUni : side) : (S.uniform === 'alt' ? 'alt' : S.uniform || side) }];
+    if (!two) L.push({ k: 'cpuUni', label: 'CPU uniform', opts: [['auto', 'Auto contrast'], ['home', 'Home'], ['away', 'Away'], ['alt', 'Alternate']], val: S.oppUni || 'auto' });
+    if (who === 'p1') L.push({ k: 'locker', label: 'Locker room ›', act: true });
+    L.push({ k: 'prog', label: 'Program & lineup', act: true });
+    L.push({ k: 'ready', label: two ? 'Ready up' : 'Ready · game options ›', act: true, go: true });
+    return L;
+  },
+  openPanel(who) { const i = who === 'p1' ? 0 : 1; if (this.ready[i]) { this.ready[i] = false; } this.panel[i] = { sel: 0 }; Sfx.click && Sfx.click(); this.render(); },
+  panelMove(who, d) { const P = this.panel[who === 'p1' ? 0 : 1]; if (!P) return; const n = this.items(who).length; P.sel = (P.sel + d + n) % n; Sfx.click && Sfx.click(); this.render(); },
+  panelChange(who, d) {
+    const P = this.panel[who === 'p1' ? 0 : 1]; if (!P) return; const it = this.items(who)[P.sel]; if (!it || !it.opts) return;
+    const S = this.S(), i0 = Math.max(0, it.opts.findIndex(o => o[0] === it.val)), v = it.opts[(i0 + d + it.opts.length) % it.opts.length][0];
+    if (it.k === 'uni' && who === 'p1') S.uniform = v; else if (it.k === 'uni' || it.k === 'cpuUni') S.oppUni = v;
+    Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
+  },
+  panelPick(who) {
+    const i = who === 'p1' ? 0 : 1, P = this.panel[i]; if (!P) return; const it = this.items(who)[P.sel]; if (!it) return;
+    if (it.opts) return this.panelChange(who, 1);
+    Sfx.click && Sfx.click();
+    if (it.k === 'locker') { this.close(); Custom.open('teams'); return; }
+    if (it.k === 'prog') { this.prog = this.prog === who ? null : who; this.render(); return; }
+    if (it.k === 'ready') {
+      this.ready[i] = true; this.panel[i] = null;
+      if (!this.two() || (this.ready[0] && this.ready[1])) { this.stage = 'options'; this.optI = 0; }
+      this.render();
+    }
+  },
+  /* ---------- the game options (Player 1 has control) ---------- */
+  optRows() {
+    const S = this.S(), t = S.gameType || 'regular', R = [];
+    R.push({ k: 'gameType', label: 'Game type', opts: [['regular', 'Regular season'], ['ccg', 'Conference championship'], ['bowl', 'Bowl game'], ['playoff', 'College Football Playoff'], ['natty', 'National Championship']], desc: 'A regular-season game at the home team’s stadium, or a title game, bowl or playoff with its own venue and branding.' });
+    if (t === 'bowl') R.push({ k: 'bowl', label: 'Bowl', opts: BOWLS.map(b => [b.id, b.name]), def: 'rose', desc: 'Which bowl game: each has its own stadium, city and branding.' });
+    if (t === 'ccg') { R.push({ k: 'ccgConf', label: 'Conference', opts: Object.keys(CCG_SITES).map(k => [k, k]), def: 'Summit', desc: 'The conference title on the line.' }); const c = S.ccgConf || 'Summit', site = CCG_SITES[c]; R.push({ k: 'ccgSite', label: 'Venue', opts: [['neutral', `Neutral · ${site.city.split(',')[0]}`], ['home', 'Higher seed hosts']], def: 'neutral', desc: 'A neutral-site title game or at the higher seed’s stadium.' }); }
+    if (t === 'playoff') { R.push({ k: 'poRound', label: 'Playoff round', opts: CFP_ROUNDS.map(([k, n]) => [k, n]), def: 'final', desc: 'Which round of the playoff.' }); const r = S.poRound || 'final'; if (r === 'qf' || r === 'sf') R.push({ k: 'poBowl', label: 'Host bowl', opts: BOWLS.filter(b => b.ny6).map(b => [b.id, b.name]), def: BOWLS.filter(b => b.ny6)[0].id, desc: 'The bowl hosting this playoff game.' }); }
+    if (t === 'natty' || (t === 'playoff' && (S.poRound || 'final') === 'final')) R.push({ k: 'poSite', label: 'Host city', opts: CFP_SITES.map(x => [x.id, x.city.split(',')[0]]), def: 'atl', desc: 'The city hosting the championship game.' });
+    if (t !== 'regular') { const ev = Bowls.current(S, Game.quickTeams()); if (ev && ev.neutral) R.push({ k: 'desig', label: 'Designated home', opts: [['me', 'Player 1'], ['opp', this.two() ? 'Player 2' : 'CPU']], def: 'me', desc: 'At a neutral site: which team is the designated home team.' }); }
+    R.push({ k: 'diff', label: 'Difficulty', opts: [['rookie', 'Rookie'], ['pro', 'Pro'], ['allpro', 'All-Pro']], def: 'pro', desc: 'How good the CPU is: reactions, decisions and execution.' });
+    R.push({ k: 'qLen', label: 'Quarter length', opts: [[2, '2 minutes'], [3, '3 minutes'], [5, '5 minutes'], [8, '8 minutes']], def: 3, desc: 'Minutes in each quarter.' });
+    R.push({ k: 'weather', label: 'Weather', opts: [['clear', 'Clear'], ['rain', 'Rain'], ['snow', 'Snow'], ['heavyrain', 'Heavy rain'], ['heavysnow', 'Heavy snow']], def: 'clear', desc: 'Rain and snow make the ball slippery and the footing loose.' });
+    R.push({ k: 'night', label: 'Kickoff', opts: [['morning', 'Morning'], [false, 'Afternoon'], ['evening', 'Evening'], [true, 'Night']], def: true, desc: 'The time of day the game kicks off: the light changes as the game goes on.' });
+    R.push({ k: 'start', label: 'START GAME', act: true });
+    return R;
+  },
+  optVal(r) { const S = this.S(); const v = S[r.k] === undefined ? r.def : S[r.k]; const o = r.opts.find(x => String(x[0]) === String(v)) || r.opts[0]; return o; },
+  optChange(d) {
+    const rows = this.optRows(), r = rows[this.optI]; if (!r || !r.opts) return;
+    const cur = this.optVal(r), i0 = r.opts.indexOf(cur), v = r.opts[(i0 + d + r.opts.length) % r.opts.length][0];
+    this.S()[r.k] = v; Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
+  },
+  start() {
+    Sfx.click && Sfx.click(); this.close();
+    Game.quickMatch();
+  },
+  back() {
+    Sfx.click && Sfx.click();
+    if (this.stage === 'options') { this.stage = 'teams'; this.ready = [false, false]; this.render(); return; }
+    if (this.prog) { this.prog = null; this.render(); return; }
+    if (this.panel[0] || this.panel[1]) { this.panel = [null, null]; this.render(); return; }
+    this.close(); UI.title();
+  },
+  key(e) {
+    const c = e.code, two = this.two(); let used = true;
+    if (Custom && Custom.active) return;
+    if (this.stage === 'options') {
+      const n = this.optRows().length;
+      if (c === 'KeyW' || c === 'ArrowUp') { this.optI = (this.optI - 1 + n) % n; Sfx.click && Sfx.click(); this.render(); }
+      else if (c === 'KeyS' || c === 'ArrowDown') { this.optI = (this.optI + 1) % n; Sfx.click && Sfx.click(); this.render(); }
+      else if (c === 'KeyA' || c === 'ArrowLeft') this.optChange(-1);
+      else if (c === 'KeyD' || c === 'ArrowRight') this.optChange(1);
+      else if (c === 'Enter' || c === 'Space') { if (this.optRows()[this.optI].k === 'start' || c === 'Enter') this.start(); }
+      else if (c === 'Escape' || c === 'Backspace') this.back();
+      else used = false;
+      if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+      return;
+    }
+    const p1Keys = { up: two ? ['KeyW'] : ['KeyW', 'ArrowUp'], down: two ? ['KeyS'] : ['KeyS', 'ArrowDown'], left: two ? ['KeyA'] : ['KeyA', 'ArrowLeft'], right: two ? ['KeyD'] : ['KeyD', 'ArrowRight'] };
+    const p2Keys = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
+    const act = (who, K) => {
+      const i = who === 'p1' ? 0 : 1, P = this.panel[i];
+      if (K.up.includes(c)) { if (P) this.panelMove(who, -1); else if (!this.ready[i]) this.turn(who === 'p1' && this.cursor ? this.cursor : this.sideOf(who), -1); return true; }
+      if (K.down.includes(c)) { if (P) this.panelMove(who, 1); else if (!this.ready[i]) this.turn(who === 'p1' && this.cursor ? this.cursor : this.sideOf(who), 1); return true; }
+      if (K.left.includes(c) || K.right.includes(c)) {
+        if (P) { this.panelChange(who, K.left.includes(c) ? -1 : 1); return true; }
+        // one player: left/right puts the selector on either team (yours or the CPU's)
+        if (who === 'p1' && !two) { this.cursor = K.left.includes(c) ? 'away' : 'home'; if (this.cursor === this.S().p1Side) this.cursor = null; Sfx.click && Sfx.click(); this.render(); return true; }
+      }
+      return false;
+    };
+    if (act('p1', p1Keys)) { }
+    else if (two && act('p2', p2Keys)) { }
+    else if (c === 'Enter') { if (this.panel[0]) this.panelPick('p1'); else this.openPanel('p1'); }
+    else if (two && (c === 'ShiftRight' || c === 'ShiftLeft')) { if (this.panel[1]) this.panelPick('p2'); else this.openPanel('p2'); }
+    else if (c === 'Tab') this.swap();
+    else if (c === 'Digit1' || c === 'Numpad1') this.setPlayers(1);
+    else if (c === 'Digit2' || c === 'Numpad2') this.setPlayers(2);
+    else if (c === 'Escape' || c === 'Backspace') this.back();
+    else used = false;
+    if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+  },
+  head(who) {
+    const col = { p1: '#e5322d', p2: '#2f7bf0', cpu: '#8a9099' }[who], lab = { p1: 'P1', p2: 'P2', cpu: 'CPU' }[who];
+    return `<span class="mu-head ${who}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="5" fill="${col}"/><path d="M3 22c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill="${col}"/></svg><b>${lab}</b></span>`;
+  },
+  half(side) {
+    const S = this.S(), def = College.byIndex(this.sideTeam(side)), U = College.units(def), who = this.sideWho(side), facing = side === 'away' ? 1 : -1;
+    const sel = who === 'p1' ? !this.cursor : (who === 'cpu' && this.cursor === side) || who === 'p2';
+    const i = who === 'p2' ? 1 : 0, P = who === 'cpu' ? null : this.panel[i], rd = who !== 'cpu' && this.ready[i];
+    const sp = this.spin[side === 'away' ? 0 : 1]; this.spin[side === 'away' ? 0 : 1] = 0;
+    const img = HelmetArt.url(def, this.uniOf(side), facing);
+    const sign = `<div class="mu-signs"><span class="mu-sign em">${Emblem.svg(def, 84)}</span><span class="mu-sign word" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">${esc(def.mascot)}</span></div>`;
+    const panel = P ? `<div class="mu-panel" role="menu" aria-label="${who === 'p1' ? 'Player 1' : 'Player 2'} options"><h4>${who === 'p1' ? 'Player 1' : 'Player 2'} · ${esc(def.school)}</h4>${this.items(who).map((it, k) => `<button class="mu-item ${k === P.sel ? 'on' : ''} ${it.go ? 'go' : ''}" data-who="${who}" data-k="${k}" role="menuitem">${it.opts ? `<span>${esc(it.label)}</span><em><i data-d="-1">‹</i>${esc((it.opts.find(o => o[0] === it.val) || it.opts[0])[1])}<i data-d="1">›</i></em>` : `<span>${esc(it.label)}</span>`}</button>`).join('')}<small>${who === 'p1' ? (this.two() ? 'W/S move · A/D change · Enter select' : '↑↓ move · ←→ change · Enter select') : '↑↓ move · ←→ change · Shift select'}</small></div>` : '';
+    return `<section class="mu-half ${side} ${sel ? 'sel' : ''}" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">
+      <div class="mu-bg"></div>
+      <div class="mu-label">${side === 'away' ? 'AWAY' : 'HOME'}</div>
+      <div class="mu-rat"><div><b>${def.rating}</b><span>OVR</span></div><div class="dim"><b>${U.off}</b><span>OFF</span></div><div><b>${U.def}</b><span>DEF</span></div></div>
+      <div class="mu-helm ${sp ? 'spin' + (sp > 0 ? 'D' : 'U') : ''}">${img ? `<img src="${img}" alt="${esc(def.school)} helmet">` : Emblem.svg(def, 220)}</div>
+      <div class="mu-name"><div><b>${esc(def.abbr)}</b><em>${esc(def.mascot)}</em></div><div class="mu-arrows"><button data-turn="${side}" data-d="-1" aria-label="Previous team">▲</button><button data-turn="${side}" data-d="1" aria-label="Next team">▼</button></div></div>
+      <div class="mu-who">${this.head(who)}${rd ? '<span class="mu-rd">READY</span>' : ''}${who === 'cpu' && this.cursor === side ? '<span class="mu-rd sel">P1 SELECTING</span>' : ''}</div>
+      ${sign}${panel}
+    </section>`;
+  },
+  render() {
+    const S = this.S(), el = this.el, two = this.two();
+    if (this.stage === 'options') return this.renderOptions();
+    const H = College.byIndex(this.sideTeam('home')), A = College.byIndex(this.sideTeam('away'));
+    const riv = College.rivals(H, A), tr = riv && College.trophy ? College.trophy(H, A) : null;
+    el.innerHTML = `<div class="mu">
+      ${this.half('away')}
+      <div class="mu-mid"><button class="mu-swap" id="muSwap" title="Swap sides (Tab)">⇄ SWAP <kbd>Tab</kbd></button>
+        <div class="mu-badge"><b>${riv ? 'RIVALRY' : 'QUICK'}</b><span>${riv ? 'GAME' : 'MATCH'}</span></div>
+        <div class="mu-title">${tr ? esc(tr.name) : esc(A.school) + ' at ' + esc(H.school)}</div>
+        <div class="mu-modes" role="radiogroup" aria-label="Players"><button class="${two ? '' : 'on'}" data-pl="1" role="radio" aria-checked="${!two}">${this.head('p1')}<span>1 PLAYER</span><kbd>1</kbd></button><button class="${two ? 'on' : ''}" data-pl="2" role="radio" aria-checked="${two}">${this.head('p1')}${this.head('p2')}<span>2 PLAYERS</span><kbd>2</kbd></button></div>
+      </div>
+      ${this.half('home')}
+      ${this.prog ? `<div class="mu-prog">${TeamSelect.program(College.byIndex(this.sideTeam(this.sideOf(this.prog))))}</div>` : ''}
+      <footer class="mu-foot"><span><kbd>${two ? 'W/S' : '↑↓'}</kbd> Change team</span>${two ? '<span><kbd>↑↓</kbd> P2 change team</span>' : '<span><kbd>←→</kbd> Pick a side to change</span>'}<span><kbd>Tab</kbd> Swap</span><span><kbd>1</kbd>/<kbd>2</kbd> Players</span><span><kbd>Enter</kbd> P1 ready / uniform</span>${two ? '<span><kbd>Shift</kbd> P2 ready / uniform</span>' : ''}<span><kbd>Esc</kbd> Back</span></footer>
+    </div>`;
+    el.querySelector('#muSwap').onclick = () => this.swap();
+    el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => this.setPlayers(+b.dataset.pl));
+    el.querySelectorAll('[data-turn]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); this.turn(b.dataset.turn, +b.dataset.d); });
+    el.querySelectorAll('.mu-half').forEach(h => h.onclick = (ev) => {
+      if (ev.target.closest('.mu-panel') || ev.target.closest('[data-turn]')) return;
+      const side = h.classList.contains('home') ? 'home' : 'away', who = this.sideWho(side);
+      if (who === 'cpu') { this.cursor = this.cursor === side ? null : side; this.render(); return; }
+      if (!this.panel[who === 'p1' ? 0 : 1]) this.openPanel(who);
+    });
+    el.querySelectorAll('.mu-item').forEach(b => b.onclick = (ev) => {
+      const who = b.dataset.who, i = who === 'p1' ? 0 : 1; this.panel[i].sel = +b.dataset.k;
+      const d = ev.target.dataset.d; if (d) this.panelChange(who, +d); else this.panelPick(who);
+    });
+    if ($('tpClose')) $('tpClose').onclick = () => { this.prog = null; this.render(); };
+  },
+  renderOptions() {
+    const rows = this.optRows(), el = this.el, cur = rows[this.optI] || rows[0], S = this.S();
+    const H = College.byIndex(this.sideTeam('home')), A = College.byIndex(this.sideTeam('away'));
+    const ev = Bowls.current(S, Game.quickTeams());
+    const side = cur.k === 'bowl' || (cur.k === 'gameType' && ev) ? (ev ? `<div class="mo-ev">${(() => { try { return Bowls.svg({ name: ev.name, colors: ev.colors, art: ev.art }, 72); } catch (e) { return ''; } })()}<b>${esc(ev.name)}</b><span>${esc([ev.round, ev.city].filter(Boolean).join(' · '))}</span></div>` : '') : '';
+    el.innerHTML = `<div class="mo" style="--ca:${Emblem.hex(A.jersey)};--ch:${Emblem.hex(H.jersey)}">
+      <div class="mo-bg"><span class="a">${Emblem.svg(A, 420)}</span><span class="h">${Emblem.svg(H, 420)}</span></div>
+      <header class="mo-top">${this.head('p1')}<b>PLAYER ONE HAS CONTROL</b></header>
+      <div class="mo-card"><div class="mo-list" role="listbox" aria-label="Game options">${rows.map((r, k) => r.k === 'start' ? '' : `<button class="mo-row ${k === this.optI ? 'on' : ''}" data-i="${k}" role="option" aria-selected="${k === this.optI}"><span>${esc(r.label)}</span><em><i data-d="-1">‹</i>${esc(String(this.optVal(r)[1]))}<i data-d="1">›</i></em></button>`).join('')}</div>
+        <aside class="mo-desc"><h4>${esc(cur.label)}</h4><p>${esc(cur.desc || 'Kick it off.')}</p>${side}<div class="mo-match">${Emblem.svg(A, 46)}<span>at</span>${Emblem.svg(H, 46)}</div></aside></div>
+      <footer class="mo-foot"><button class="mo-start ${cur.k === 'start' ? 'on' : ''}" id="moStart">START GAME</button><span class="mo-keys"><kbd>↑↓</kbd> choose · <kbd>←→</kbd> change · <kbd>Enter</kbd> start · <kbd>Esc</kbd> back</span></footer>
+    </div>`;
+    el.querySelectorAll('.mo-row').forEach(b => b.onclick = (e) => { this.optI = +b.dataset.i; const d = e.target.dataset.d; if (d) this.optChange(+d); else this.optChange(1); });
+    el.querySelector('#moStart').onclick = () => this.start();
+  },
+};
+
+/* ============================================================
    THE NEW PROGRAMS — fifteen more schools added to the league
    alongside the original fifteen (nothing is replaced). Each one
    has its emblem, three uniforms, a stadium, unit ratings, a
@@ -34111,6 +34465,7 @@ const Game = {
     // the game type: a bowl, a playoff game or a conference title game brings its own venue and branding
     const event = typeof Bowls !== 'undefined' ? Bowls.current(s, teamDefs) : null;
     const o = { mode: 'match', humans, qLen: s.qLen, difficulty: s.diff, weather: s.weather, night: s.night, teamDefs, event };
+    if (s.p1Side) o.home = s.p1Side === 'away' ? 1 : 0;   // the side Player 1 picked on the matchup screen
     if (event && event.neutral) o.home = s.desig === 'opp' ? 1 : 0;   // the designated home team at a neutral site
     // the opponent's uniform when you pick one (otherwise the CPU picks a set that reads against yours)
     if (s.oppUni && s.oppUni !== 'auto') { const L = Loadouts.forMatch(teamDefs, new Set(humans.map(h => h.team)), s.uniform); L[1] = Gear.defaults(teamDefs[1], s.oppUni); o.looks = L; }
@@ -35818,6 +36173,7 @@ const UI = {
   /* The main menu has two views: the home screen (the title and one tile per game mode) and a full-screen page
      for the chosen mode with all of its settings (title(mode)); title() with no mode is the home screen. */
   title(sel) {
+    if (sel === 'match' && typeof Matchup !== 'undefined') { Matchup.open(); return; }
     const ov = $('ovMenu'); ov.hidden = false;
     const prevView = this.menuView;
     this.menuView = sel ? 'mode' : 'home';
@@ -35891,7 +36247,7 @@ const UI = {
     if (this.menuView === 'home' && typeof Onboard !== 'undefined') setTimeout(() => Onboard.maybeNews(), 1500);   // now and then: an announcement
     if ($('saveBackup')) $('saveBackup').onclick = async () => { const r = await CloudSave.backup(); const el = $('cloudBadge'); if (el && r === 'failed') el.textContent = 'Backup could not be saved here'; };
     if ($('saveRestore')) $('saveRestore').onclick = async () => { const r = await CloudSave.restore(); const el = $('cloudBadge'); if (el) el.textContent = typeof r === 'number' ? `Restored ${r} saves` : r === 'bad' ? 'That file is not a Tumble Bowl backup' : el.textContent; };
-    ov.querySelectorAll('.mode').forEach(b => b.onclick = () => { Sfx.init(); Sfx.click && Sfx.click(); this.title(b.dataset.m); const f = ov.querySelector('#menuBack'); if (f) f.focus({ preventScroll: true }); });   // each mode opens on its own screen
+    ov.querySelectorAll('.mode').forEach(b => b.onclick = () => { Sfx.init(); Sfx.click && Sfx.click(); if (b.dataset.m === 'match') { Matchup.open(); return; } this.title(b.dataset.m); const f = ov.querySelector('#menuBack'); if (f) f.focus({ preventScroll: true }); });   // each mode opens on its own screen
     const back = $('menuBack'); if (back) back.onclick = () => this.menuBack();
     ov.querySelectorAll('.seg[data-key]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => {
       const k = sg.dataset.key; let v = b.dataset.v;
