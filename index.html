@@ -6422,6 +6422,8 @@ const STOP_ROUTES = { curl: 1, hitch: 1, stick: 1, snag: 1, comeback: 1, screen:
 const SIDELINE_ROUTES = { out: 1, corner: 1, flat: 1, wheel: 1, fade: 1, comeback: 1, swing: 1, qout: 1 };
 
 const FORMS = {
+  // field goal: the holder (QB) kneels 7 yards back, the back lines up where the kicker would; two wings
+  fg: { QB: [7, 0.7], RB: [9.6, -2.4], C: [0.4, 0], LG: [0.6, -1.3], RG: [0.6, 1.3], LT: [0.8, -2.6], RT: [0.8, 2.6], TE: [1, 3.9], SL: [1, -3.9], X: [1.5, -5], Z: [1.5, 5] },
   gun: { QB: [5, 0], RB: [5, 1.8], C: [0.4, 0], LG: [0.6, -1.45], RG: [0.6, 1.45], LT: [0.8, -2.9], RT: [0.8, 2.9], TE: [1, 4.3], X: [0.6, -19.5], Z: [0.6, 18.5], SL: [1, -8.5] },
   single: { QB: [1, 0], RB: [6.8, 0], C: [0.4, 0], LG: [0.6, -1.45], RG: [0.6, 1.45], LT: [0.8, -2.9], RT: [0.8, 2.9], TE: [1, 4.3], X: [0.6, -18], Z: [0.6, 17], SL: [1, -8] },
   // trips right: three receivers stacked to one side, the tight end flexed into the inside slot
@@ -6441,7 +6443,7 @@ const FORMS = {
 const FORM_INFO = {
   gun: { name: 'Shotgun', sg: true, dropX: 2 }, trips: { name: 'Trips', sg: true, dropX: 2 }, empty: { name: 'Empty', sg: true, dropX: 2 },
   bunch: { name: 'Bunch', sg: true, dropX: 2 }, pistol: { name: 'Pistol', sg: true, dropX: 1 }, single: { name: 'Singleback', dropX: 0 },
-  iform: { name: 'I-Form', dropX: 0, fb: true }, goal: { name: 'Goal Line', dropX: 0, fb: true },
+  iform: { name: 'I-Form', dropX: 0, fb: true }, goal: { name: 'Goal Line', dropX: 0, fb: true }, fg: { name: 'Field Goal', sg: true, dropX: 0 },
 };
 const FORM_ORDER = ['gun', 'trips', 'empty', 'bunch', 'pistol', 'single', 'iform', 'goal'];
 /* 1v1 park: the receiver runs a route, not a play */
@@ -6454,6 +6456,9 @@ const PARK_ROUTES = [
   ['fade', 'Fade', 5, 'Release outside, the ball goes up high.'], ['stick', 'Stick', 2, 'Short stem, sit in the open spot.'],
 ].map(([r, name, drop, tip]) => ({ id: 'r_' + r, name, type: 'pass', form: 'gun', drop, routes: { X: r, Z: 'go', SL: 'seam', TE: 'seam', RB: 'check' }, tip }));
 const PLAYBOOK = [
+  // ---- Special teams: fake field goals (fourth down, the Special Teams page; never in the regular rotation) ----
+  { id: 'fakefg_sweep', name: 'Fake FG: Kicker Sweep', type: 'run', form: 'fg', page: 'st', st: true, lane: 8, routes: {}, tip: 'The holder flips it to the "kicker" going wide.' },
+  { id: 'fakefg_pass', name: 'Fake FG: Holder Pass', type: 'pass', form: 'fg', page: 'st', st: true, drop: 1, routes: { Z: 'corner', X: 'flat', TE: 'seam', SL: 'block', RB: 'flat' }, tip: 'The holder pops up and throws to a wing.' },
   // ---- Shotgun ----
   { id: 'verts', name: 'Four Verticals', type: 'pass', form: 'gun', drop: 5, routes: { X: 'go', Z: 'go', SL: 'seam', TE: 'seam', RB: 'check' }, tip: 'Shots deep. Hit the seam early or the bomb late.' },
   { id: 'slants', name: 'Slant Flat', type: 'pass', form: 'gun', drop: 2, routes: { X: 'slant', Z: 'slant', SL: 'flat', TE: 'block', RB: 'flat' }, tip: 'Quick game. Ball out in under two seconds.' },
@@ -6518,6 +6523,14 @@ const DEFBOOK = [
   { id: 'goalline', grp: 'press', name: 'Goal Line', tip: 'Everybody up tight: man on the receivers, linebackers fill the gaps.' },
 ];
 const DEF_PAGES = [{ id: 'cov', name: 'Coverage' }, { id: 'press', name: 'Pressure' }];
+/* the defense's special teams calls (fourth down): how to line up if they kick. If they run a play instead, the
+   defense plays its fallback call */
+const DEF_ST = [
+  { id: 'st_ret', name: 'Punt Return', grp: 'st', st: 'ret', fallback: 'c3', tip: 'Set up the return: four rush, everyone else forms the wall.' },
+  { id: 'st_pblock', name: 'Punt Block', grp: 'st', st: 'pblock', fallback: 'blitz', tip: 'Nine come after the punter. Big risk, big reward.' },
+  { id: 'st_fgblock', name: 'FG Block', grp: 'st', st: 'fgblock', fallback: 'goalline', tip: 'Everyone but one safety rushes the kick.' },
+  { id: 'st_safe', name: 'FG Safe', grp: 'st', st: 'safe', fallback: 'c1', tip: 'Rush the middle, keep the edges home: no fake gets out.' },
+];
 const OFF_SLOTS = ['QB', 'RB', 'C', 'LG', 'RG', 'LT', 'RT', 'TE', 'X', 'Z', 'SL'];
 const OFF_ROLE = { QB: 'QB', RB: 'RB', C: 'OL', LG: 'OL', RG: 'OL', LT: 'OL', RT: 'OL', TE: 'TE', X: 'WR', Z: 'WR', SL: 'WR' };
 const DEF_SLOTS = ['LE', 'LDT', 'RDT', 'RE', 'WLB', 'MLB', 'SLB', 'LCB', 'RCB', 'FS', 'SS'];
@@ -8368,11 +8381,14 @@ class Match {
      down), coverage and pressure on defense */
   callPages(side) {
     const sug = this.suggested(side), lead = sug && sug.opts.length ? [{ name: 'Suggested', opts: sug.opts, sugg: true }] : [];
-    if (side === 'def') return lead.concat(DEF_PAGES.map(pg => ({ name: pg.name, opts: DEFBOOK.filter(d => d.grp === pg.id) })));
+    const st4 = this.down === 4 && !this.o.practice && !this.twoPointPending && !this.ot;
+    if (side === 'def') return lead.concat(DEF_PAGES.map(pg => ({ name: pg.name, opts: DEFBOOK.filter(d => d.grp === pg.id) })), st4 ? [{ name: 'Special Teams', opts: DEF_ST }] : []);
     if (this.parkOne()) return [{ name: 'Routes', opts: PARK_ROUTES }];
     if (this.o.park) { const B = this.parkBook(); return FORM_ORDER.map(f => ({ name: FORM_INFO[f].name, opts: B.filter(p => (p.page || p.form) === f) })).filter(pg => pg.opts.length); }
     const extra = this.offOptions().filter(o => o.type === 'punt' || o.type === 'fg');
-    return lead.concat(FORM_ORDER.map(f => ({ name: FORM_INFO[f].name, opts: PLAYBOOK.filter(p => (p.page || p.form) === f).concat(extra) })));
+    const fg = extra.find(o => o.type === 'fg'), pu = extra.find(o => o.type === 'punt');
+    const stPage = st4 ? [{ name: 'Special Teams', opts: [fg, PLAYBOOK.find(p => p.id === 'fakefg_sweep'), PLAYBOOK.find(p => p.id === 'fakefg_pass'), pu].filter(Boolean) }] : [];
+    return lead.concat(FORM_ORDER.map(f => ({ name: FORM_INFO[f].name, opts: PLAYBOOK.filter(p => (p.page || p.form) === f).concat(extra) })), stPage);
   }
   /* SUGGESTED PLAYS: what the coaching staff would call here (down, distance, field position, clock, score, what's
      been working and what the other side keeps showing). The staff's own play-calling is asked many times over and
@@ -8454,17 +8470,21 @@ class Match {
       else if (togo <= 2 && this.spot >= 55 && !fgOK) go = chance(0.5);
       else if (lead <= -17 && q >= 3) go = togo <= 5;
       if (!go) {
-        if (fgOK && !(needTD && c < 420)) return { id: 'fg', name: 'Field Goal', type: 'fg' };
+        if (fgOK && !(needTD && c < 420)) {
+          // now and then the fake: short yardage, not late, the right coach
+          if (togo <= 5 && !late && !this.o.career && chance(0.07)) return PLAYBOOK.find(p => p.id === (chance(0.5) ? 'fakefg_sweep' : 'fakefg_pass'));
+          return { id: 'fg', name: 'Field Goal', type: 'fg' };
+        }
         return { id: 'punt', name: 'Punt', type: 'punt' };
       }
     }
-    let runs = PLAYBOOK.filter(p => p.type === 'run'), passes = PLAYBOOK.filter(p => p.type === 'pass');
+    let runs = PLAYBOOK.filter(p => p.type === 'run' && !p.st), passes = PLAYBOOK.filter(p => p.type === 'pass' && !p.st);
     // short yardage and at the goal line: the heavy formations; otherwise mostly out of the spread sets
     const short = togo <= 1 || this.spot >= 97;
     if (short && chance(0.7)) runs = runs.filter(p => p.form === 'goal' || p.form === 'iform');
     else if (!short) { runs = runs.filter(p => p.form !== 'goal'); passes = passes.filter(p => p.form !== 'goal'); }
     if (togo >= 8 && down >= 2) passes = passes.filter(p => p.drop >= 4 || chance(0.3));
-    if (!passes.length) passes = PLAYBOOK.filter(p => p.type === 'pass' && p.form !== 'goal');
+    if (!passes.length) passes = PLAYBOOK.filter(p => p.type === 'pass' && p.form !== 'goal' && !p.st);
     if (this.o.career && this.o.career.pos === 'RB' && !urgent) return chance(0.7) ? pick(runs) : pick(passes);
     if (this.o.career && this.o.career.pos === 'WR') return pick(passes);
     if (this.o.career && this.o.career.pos === 'TE' && !urgent) return chance(0.7) ? pick(passes) : pick(runs);
@@ -8498,7 +8518,7 @@ class Match {
     // don't run the same thing over and over: plays called in the last five are much less likely
     const recent = L.slice(-5).map(e => e.id);
     const fresh = (list) => { const f = list.filter(p => !recent.includes(p.id)); return f.length && chance(0.85) ? f : list; };
-    runs = fresh(runs.length ? runs : PLAYBOOK.filter(p => p.type === 'run')); passes = fresh(passes);
+    runs = fresh(runs.length ? runs : PLAYBOOK.filter(p => p.type === 'run' && !p.st)); passes = fresh(passes);
     const call = chance(clamp(runP, 0, 0.9)) ? pick(runs) : pick(passes);
     return call;
   }
@@ -8531,6 +8551,9 @@ class Match {
     if (!c.off || !c.def) return;
     // a two-point try only ever runs a scrimmage play from the 2 (no punt or field goal is offered)
     if (this.twoPointPending && (c.off.type === 'punt' || c.off.type === 'fg')) { this.pendingCalls.off = null; return; }
+    // the defense's special teams call: used if they kick; against a play from scrimmage it's the fallback coverage
+    this.stDef = c.def && c.def.st ? c.def.st : null;
+    if (c.def && c.def.st && c.off.type !== 'punt' && c.off.type !== 'fg') this.pendingCalls.def = c.def = DEFBOOK.find(d => d.id === c.def.fallback) || DEFBOOK[0];
     if (c.off.type === 'punt') { this.callEdit = null; return this.setupPunt(); }
     if (c.off.type === 'fg') { this.callEdit = null; return this.setupFG(false); }
     if (c.off.type === 'spike') { this.callEdit = null; return this.spike(this.poss); }
@@ -8576,6 +8599,16 @@ class Match {
       defP.forEach((d, i) => { const r = recs[i % Math.max(1, recs.length)]; if (!r) return; const off0 = (play.press ? 1.4 : rand(4, 7)) * YD; d.place(play.losX + dir * off0, r.pos.z + rand(-0.6, 0.6) * YD, dir > 0 ? Math.PI : 0); d.parkMan = r; });
     }
     for (const p of w.players) { p.qbMode = false; p.cbrain = null; p.kneel = false; p.reportedTD = false; p.diving = false; }
+    // a fake field goal: the holder kneels at the spot like any kick, and the defense lines up to block it
+    if (call.form === 'fg' && !PK) {
+      if (play.qb) play.qb.stance = 'hold';
+      play.defPlayers.forEach((p, i) => {
+        const z = p.role === 'DL' ? (i - 1.5) * 1.4 : p.role === 'LB' ? (i - 5) * 2.4 : p.slot === 'LCB' ? -8 : p.slot === 'RCB' ? 8 : (i - 9.5) * 6;
+        const d = p.role === 'DL' ? 1 : p.role === 'LB' ? 2 : p.role === 'CB' ? 1.2 : 8;
+        p.place(play.losX + dir * d * YD, clamp(play.ballZ + z * YD, -HALF_W + 1.5, HALF_W - 1.5), dir > 0 ? Math.PI : 0);
+        p.stance = p.role === 'DL' ? '3pt' : null; p.brain = { job: 'idle' };
+      });
+    }
     w.ball.state = 'held';
     if (play.center) { w.setHolder(play.center, 'spot'); play.center.stance = '3pt'; }
     else w.setHolder(play.qb, 'spot');   // park rules with no center: the quarterback starts with it
@@ -8667,18 +8700,25 @@ class Match {
       p.stance = p.role === 'OL' ? '3pt' : null;
     }
     const returner = D.defn.find(p => p.slot === 'RCB');
+    // the receiving team's call: a return (four rush, a wall forms), a block (nine come), or the usual six
+    const stm = this.isHuman(def) ? this.stDef : (Math.random() < 0.5 ? 'ret' : Math.random() < 0.35 ? 'pblock' : null);
+    this.stDef = null;
     D.defn.forEach((p, i) => {
       p.kbrain = p.role === 'DL' || p.slot === 'MLB' || p.slot === 'WLB' ? 'rush' : 'block';
+      if (stm === 'ret') p.kbrain = p.role === 'DL' ? 'rush' : 'block';
+      if (stm === 'pblock') p.kbrain = p.slot === 'FS' || p === returner ? 'block' : 'rush';
       if (p === returner) { p.place(losX + dir * 40 * YD, z0, dir > 0 ? Math.PI : 0); return; }
-      const z = p.role === 'DL' ? (i - 1.5) * 1.3 : p.role === 'LB' ? (i - 5) * 3 : p.slot === 'LCB' ? -18 : p.slot === 'FS' ? -6 : 6;
-      const d = p.role === 'DL' ? 1 : p.role === 'LB' ? 3 : p.slot === 'LCB' ? 1 : 12;
-      p.place(losX + dir * d * YD, clamp(z0 + z * YD, -HALF_W + 1.5, HALF_W - 1.5), dir > 0 ? Math.PI : 0); p.home = p.pos.clone();
+      let z = p.role === 'DL' ? (i - 1.5) * 1.3 : p.role === 'LB' ? (i - 5) * 3 : p.slot === 'LCB' ? -18 : p.slot === 'FS' ? -6 : 6;
+      let d = p.role === 'DL' ? 1 : p.role === 'LB' ? 3 : p.slot === 'LCB' ? 1 : 12;
+      if (stm === 'pblock' && p.slot !== 'FS') { const k = ['LE', 'LDT', 'RDT', 'RE', 'WLB', 'MLB', 'SLB', 'LCB', 'SS'].indexOf(p.slot); z = (k - 4) * 1.5; d = 1; }
+      const kb = p.kbrain;
+      p.place(losX + dir * d * YD, clamp(z0 + z * YD, -HALF_W + 1.5, HALF_W - 1.5), dir > 0 ? Math.PI : 0); p.home = p.pos.clone(); p.kbrain = kb;
       p.stance = p.role === 'DL' ? '3pt' : null;
     });
     for (const p of w.players) { p.qbMode = false; p.cbrain = null; p.kneel = false; p.reportedTD = false; p.diving = false; }
     const center = T.off.find(p => p.slot === 'C');
     this.play = {
-      kind: 'punt', kickTeam: off, recv: def, dir, losX, ballZ: z0, kicker: T.k, returner, center, t: 0, live: false, kicked: false,
+      kind: 'punt', kickTeam: off, recv: def, dir, losX, ballZ: z0, kicker: T.k, returner, center, t: 0, live: false, kicked: false, stm,
       offPlayers: unit, defPlayers: D.defn, kickPlayers: unit, off, def, diffFor: (p) => this.diffFor(p), situ: (team) => this.clockMode(team), gained: {}, lastPoss: off, highlights: [], flip: 1, startYard: this.spot,
     };
     w.setHolder(center, 'spot');
@@ -8708,12 +8748,16 @@ class Match {
       p.place(losX - dir * (p.slot === 'X' || p.slot === 'Z' ? 1.5 : 0.6) * YD, z0 + (lat[p.slot] || 0) * YD, dir > 0 ? 0 : Math.PI);
       p.kbrain = 'block'; p.home = p.pos.clone(); p.stance = p.role === 'OL' ? '3pt' : null;
     }
+    // the defense's call: an all-out block, a safe rush (edges stay home for a fake), or the usual
+    const stm = this.isHuman(def) ? this.stDef : (Math.random() < 0.3 ? 'fgblock' : null);
+    this.stDef = null;
+    const rushes = (p) => stm === 'fgblock' ? p.slot !== 'FS' : stm === 'safe' ? p.role === 'DL' || p.slot === 'MLB' : p.role === 'DL' || p.role === 'LB' || p.slot === 'LCB' || p.slot === 'RCB';
     D.defn.forEach((p, i) => {
-      p.kbrain = p.role === 'DL' || p.role === 'LB' || p.slot === 'LCB' || p.slot === 'RCB' ? 'rush' : 'block';
+      p.kbrain = rushes(p) ? 'rush' : 'block';
       const z = p.role === 'DL' ? (i - 1.5) * 1.4 : p.role === 'LB' ? (i - 5) * 2.4 : p.slot === 'LCB' ? -(7.3 + rand(0, 1.6)) : p.slot === 'RCB' ? 7.3 + rand(0, 1.6) : (i - 9.5) * 6;   // the corners come off the edge, outside the wings (how wide varies snap to snap)
       const d = p.role === 'DL' ? 1 : p.role === 'LB' ? 2 : p.role === 'CB' ? 1.2 : 8;
       p.place(losX + dir * d * YD, z0 + z * YD, dir > 0 ? Math.PI : 0); p.home = p.pos.clone();
-      p.kbrain = p.role === 'DL' || p.role === 'LB' || p.slot === 'LCB' || p.slot === 'RCB' ? 'rush' : 'block';   // (place() clears it: set it after)
+      p.kbrain = rushes(p) ? 'rush' : 'block';   // (place() clears it: set it after)
       p.stance = p.role === 'DL' ? '3pt' : null;
     });
     for (const p of w.players) { p.qbMode = false; p.cbrain = null; p.kneel = false; p.reportedTD = false; p.diving = false; }
@@ -8919,7 +8963,7 @@ class Match {
       if (c && c.team === play.off && !c.qbMode && c.speed < 0.6) { play.idleT = (play.idleT || 0) + dt; if (play.idleT > 2.5) { this.deadAt(c.team, b.pos.x, 'stopped'); return; } } else play.idleT = 0;
     }
     if (play.t > 40) { const c = this.w.carrier(); this.deadAt(c ? c.team : play.off, b.pos.x, 'time'); }
-    if (play.kind === 'fg') this.fgBlockStep(dt);
+    if (play.kind === 'fg' || play.kind === 'punt') this.fgBlockStep(dt);
     if (play.kind === 'fg' && play.blocked && play.kicked) {
       // a blocked kick is a loose ball: it stays live until somebody falls on it or picks it up (deadAt / the
       // return), or it trickles to a stop with nobody near it
@@ -9490,7 +9534,8 @@ class Match {
     for (const d of w.players) {
       if (d.team === play.kickTeam || d.state !== 'up' || d.ghost) continue;
       // his hands: a little in front of him toward the kick, up as high as he reaches
-      const near = hdist(d.pos, play.holder.holdSpot || play.holder.pos) < 4.2;
+      const spot = play.holder ? (play.holder.holdSpot || play.holder.pos) : (play.kicker ? play.kicker.pos : b.pos);
+      const near = hdist(d.pos, spot) < (play.kind === 'punt' ? 3.2 : 4.2);
       const air = d.y > 0.02 || d.is('jump');
       const reach = d.H * (air ? 1.31 : near ? 1.26 : 1.1) + d.y;
       const hx = d.pos.x + Math.sign(toK.x - d.pos.x) * 0.22, hz = d.pos.z;
@@ -9782,7 +9827,7 @@ class Match {
     if (this.o.park.n === 1) return PARK_ROUTES;
     const runOK = this.o.park.off.includes('RB');
     const B = PLAYBOOK.filter(p => p.form !== 'goal' && (p.type === 'pass' || (runOK && p.type === 'run')));
-    return B.length ? B : PLAYBOOK.filter(p => p.type === 'pass');
+    return B.length ? B : PLAYBOOK.filter(p => p.type === 'pass' && !p.st);
   }
   /* the assignments come from the full units (every call is written for eleven); then any park defender whose
      man isn't on the field picks up the nearest receiver nobody has, or drops into a short zone */
@@ -36658,6 +36703,20 @@ const Diagram = {
       }
       if (call.type === 'run') { const [bk] = formation.RB; arrow([[X(0), Y(-bk)], [X(call.lane * 0.3), Y(-2.6)], [X(call.lane), Y(1)], [X(call.lane * 1.1), Y(8)]], '#ff9c4a'); }
       if (call.type === 'pass') { arrow([[X(0), Y(-formation.QB[0])], [X(0), Y(-formation.QB[0] - (call.drop || 3) * 0.35)]], 'rgba(238,241,234,0.5)', true); }
+      return;
+    }
+    // defense: a special teams call (against a punt or a field goal)
+    if (String(id).startsWith('st_')) {
+      const punt = id === 'st_ret' || id === 'st_pblock', kd = punt ? 14 : 7;
+      for (const s2 of OFF_SLOTS) { if (s2 === 'QB' || s2 === 'RB') continue; const [bk, lat] = FORMS.fg[s2]; O(X(lat), Y(-bk), 'rgba(238,241,234,0.35)'); }
+      O(X(0), Y(-kd), 'rgba(242,210,27,0.6)');
+      const ru = id === 'st_ret' ? [-4.5, -1.5, 1.5, 4.5] : id === 'st_pblock' ? [-6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6] : id === 'st_fgblock' ? [-7.5, -5.5, -3.5, -1.5, 1.5, 3.5, 5.5, 7.5, 0] : [-3, -1, 1, 3, 0];
+      for (const l of ru) { O(X(l), Y(1), '#e5322d'); arrow([[X(l), Y(1)], [X(l * 0.35), Y(-kd + 1.5)]], 'rgba(229,50,45,0.85)'); }
+      if (id === 'st_safe') for (const l of [-7, 7]) { O(X(l), Y(1.5), '#62d3ff'); arrow([[X(l), Y(1.5)], [X(l * 1.5), Y(4)]], 'rgba(98,211,255,0.8)', true); }
+      if (punt) {
+        O(X(0), Y(24), '#62d3ff');
+        if (id === 'st_ret') { for (const l of [-8, -4, 0, 4, 8]) O(X(l * 0.7 - 6), Y(12), '#62d3ff'); arrow([[X(0), Y(24)], [X(-4), Y(18)], [X(-12), Y(8)]], 'rgba(98,211,255,0.9)'); }
+      } else O(X(0), Y(9), '#62d3ff');
       return;
     }
     // defense
