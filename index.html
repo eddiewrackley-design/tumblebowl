@@ -1244,6 +1244,14 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-helm { position: absolute; top: 4%; width: min(34vw, 50vh * 1.27, 560px); aspect-ratio: 560 / 440; perspective: 900px; pointer-events: none; }
 .mu-half.away .mu-helm { right: 2%; } .mu-half.home .mu-helm { left: 2%; }
 .mu-helm img, .mu-helm svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 22px 28px rgba(0,0,0,0.55)); }
+.mu-helm.player { top: 3%; width: auto; height: 86%; aspect-ratio: 330 / 720; }
+.mu-half.away .mu-helm.player { right: 1%; } .mu-half.home .mu-helm.player { left: 1%; }
+.mu-half.editing .mu-name, .mu-half.editing .mu-signs, .mu-half.editing .mu-rat { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.mu-helm.player img { animation: muPlayerIn 0.35s ease-out; }
+@keyframes muPlayerIn { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+.mu-panel.edit { top: 50%; bottom: auto; transform: translateY(-50%); width: min(310px, 50%); padding: 10px; animation: muEditIn 0.25s ease-out; }
+@keyframes muEditIn { from { opacity: 0; transform: translateY(-50%) translateX(var(--slide, -20px)); } }
+.mu-half.home .mu-panel.edit { --slide: 20px; }
 .mu-helm.spinD img, .mu-helm.spinD svg { animation: muSpinD 0.5s cubic-bezier(.2,.8,.3,1); } .mu-helm.spinU img, .mu-helm.spinU svg { animation: muSpinU 0.5s cubic-bezier(.2,.8,.3,1); }
 @keyframes muSpinD { from { transform: rotateY(-100deg) translateY(-20px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes muSpinU { from { transform: rotateY(100deg) translateY(20px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -1281,6 +1289,8 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-modes .mu-head { padding: 2px 4px; background: none; } .mu-modes .mu-head b { display: none; }
 .mu-panel { position: absolute; bottom: 12px; width: min(360px, 88%); background: rgba(10,12,16,0.9); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 12px; z-index: 5; text-align: left; backdrop-filter: blur(6px); box-shadow: 0 18px 40px rgba(0,0,0,0.5); animation: muPanel 0.22s ease-out; cursor: default; }
 .mu-half.away .mu-panel { left: clamp(16px, 3vw, 40px); } .mu-half.home .mu-panel { right: clamp(16px, 3vw, 40px); }
+.mu-half.away .mu-panel.edit { left: 12px; } .mu-half.home .mu-panel.edit { right: 12px; }
+.mu-panel.edit .mu-item { padding: 8px 9px; font-size: 15px; }
 @keyframes muPanel { from { transform: translateY(14px); opacity: 0; } }
 .mu-panel h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.75; }
 .mu-item { display: flex; justify-content: space-between; align-items: center; width: 100%; background: transparent; border: 0; color: #e8eae6; padding: 10px 10px; border-radius: 6px; font: 700 16px/1.1 "Barlow Semi Condensed", Arial, sans-serif; cursor: pointer; text-align: left; gap: 10px; }
@@ -22255,6 +22265,64 @@ const HelmetArt = {
   },
 };
 
+/* mix-and-match uniform pieces (the matchup screen's uniform editor): each piece from the school's Home, Away or
+   Alternate set, or left as it is ('base'); cleats and gloves in white, black or the team color */
+const UniMix = {
+  PIECES: [['helmet', 'Helmet'], ['jersey', 'Jersey'], ['pants', 'Pants'], ['socks', 'Socks'], ['cleats', 'Cleats'], ['gloves', 'Gloves']],
+  SETS: [['base', 'Current'], ['home', 'Home'], ['away', 'Away'], ['alt', 'Alternate']],
+  COLS: [['base', 'Current'], ['white', 'White'], ['black', 'Black'], ['team', 'Team color']],
+  opts(k) { return k === 'cleats' || k === 'gloves' ? this.COLS : this.SETS; },
+  any(m) { return !!m && Object.values(m).some(v => v && v !== 'base'); },
+  apply(def, L, m) {
+    if (!this.any(m)) return L;
+    L = Gear.clone(L);
+    const D = (set) => Gear.defaults(def, set), col = (v) => v === 'white' ? WHITE : v === 'black' ? BLACK : def.jersey;
+    if (m.helmet && m.helmet !== 'base') { const model = L.helmet.model; L.helmet = Gear.clone(D(m.helmet)).helmet; L.helmet.model = model; }
+    if (m.jersey && m.jersey !== 'base') L.jersey = Gear.clone(D(m.jersey)).jersey;
+    if (m.pants && m.pants !== 'base') L.pants = Gear.clone(D(m.pants)).pants;
+    if (m.socks && m.socks !== 'base') { const A = D(m.socks).acc; L.acc.sockColor = A.sockColor; L.acc.sockAccent = A.sockAccent; }
+    if (m.cleats && m.cleats !== 'base') L.cleats.color = col(m.cleats);
+    if (m.gloves && m.gloves !== 'base') L.acc.gloves = col(m.gloves);
+    return L;
+  },
+};
+/* the uniform display: one of the school's players standing in the uniform, seen from behind over his shoulder
+   (numbers and name bar showing), drawn offscreen once per look */
+const PlayerArt = {
+  r: null, cache: new Map(),
+  url(def, L, facing) {
+    const key = JSON.stringify([def.abbr || def.name, facing, L.helmet, L.jersey, L.pants, L.cleats, L.acc && [L.acc.sockColor, L.acc.gloves]]);
+    if (this.cache.has(key)) return this.cache.get(key);
+    let url = '', waiting = false;
+    try {
+      const W = 330, H = 720;
+      if (!this.r) { const c = document.createElement('canvas'); this.r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); this.r.outputEncoding = THREE.sRGBEncoding; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05; this.r.shadowMap.enabled = false; }
+      const R = this.r; R.setPixelRatio(1); R.setSize(W, H, false);
+      const LU = College.lineup ? College.lineup(def) : [], QB = LU.find(x => x.slot === 'QB') || LU[0];
+      const p = new Player(0, 'WR', (QB && QB.num) || 7, {});
+      if (typeof Looks !== 'undefined' && Looks.apply) Looks.apply(p, `${def.abbr}|QB`, null, def.roster && def.roster.QB || null);
+      p.name = QB ? QB.name : def.mascot; p.nameOnBack = true;
+      const G = Gear.resolve(L, p, true); G.acc = Object.assign({}, G.acc, { mouth: 'none' });
+      const v = { root: new THREE.Group(), p, batched: false };
+      Gear.build(v, p, G);
+      p.place(0, 0, -Math.PI / 2 - facing * 0.38);   // back to us, turned a little toward the middle
+      for (let i = 0; i < 3; i++) p.computePose(null, 0);
+      const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 100);
+      cam.position.set(0, 1.35, 6.6); cam.lookAt(0, 1.0, 0);
+      Gear.place(v, p.joints, 0.016, cam.position); v.root.updateMatrixWorld(true);
+      const sc = new THREE.Scene(); sc.add(v.root);
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x2a2f38, 0.85));
+      const k1 = new THREE.DirectionalLight(0xffffff, 1.5); k1.position.set(2.5, 4, 4); sc.add(k1);
+      const k2 = new THREE.DirectionalLight(0xbfd4ff, 0.9); k2.position.set(-3, 2, -3); sc.add(k2);
+      v.root.traverse(o => { const m = o.material; if (m && m.userData && m.userData.pending) { waiting = true; m.userData.pending.push(() => { this.cache.delete(key); if (Matchup.isOpen()) { clearTimeout(this._rt); this._rt = setTimeout(() => Matchup.render(), 30); } }); } });
+      R.setClearColor(0x000000, 0); R.render(sc, cam);
+      url = R.domElement.toDataURL('image/png');
+    } catch (e) { url = ''; }
+    if (url && !waiting) this.cache.set(key, url);
+    return url;
+  },
+};
+
 const Matchup = {
   el: null, stage: 'teams', panel: [null, null], ready: [false, false], spin: [0, 0], cursor: null, optI: 0,
   S() { return Game.settings; },
@@ -22268,7 +22336,7 @@ const Matchup = {
       window.addEventListener('keydown', (e) => { if (this.isOpen()) this.key(e); }, true);
     }
     $('ovMenu').hidden = true; this.el.hidden = false;
-    this.stage = 'teams'; this.panel = [null, null]; this.ready = [false, false]; this.cursor = null; this.prog = null;
+    this.stage = 'teams'; this.panel = [null, null]; this.ready = [false, false]; this.cursor = null; this.prog = null; this.edit = null;
     this.render();
   },
   isOpen() { return !!(this.el && !this.el.hidden); },
@@ -22278,6 +22346,11 @@ const Matchup = {
   sideTeam(side) { const S = this.S(); return (side === S.p1Side) ? S.myTeam : S.oppTeam; },
   sideWho(side) { return side === this.S().p1Side ? 'p1' : this.two() ? 'p2' : 'cpu'; },
   sideOf(who) { const S = this.S(); return who === 'p1' ? S.p1Side : S.p1Side === 'home' ? 'away' : 'home'; },
+  /* the full look a side will wear: its set, then any pieces mixed in the editor */
+  lookOf(side) {
+    const S = this.S(), def = College.byIndex(this.sideTeam(side)), mine = side === S.p1Side;
+    return UniMix.apply(def, Gear.defaults(def, this.uniOf(side)), mine ? S.mix1 : S.mix2);
+  },
   uniOf(side) {
     const S = this.S();
     if (side === S.p1Side) return S.uniform === 'alt' ? 'alt' : side;
@@ -22296,19 +22369,29 @@ const Matchup = {
     [S.myTeam, S.oppTeam] = [S.oppTeam, S.myTeam];   // the teams stay on their sides; the players change sides
     const u1 = S.uniform, u2 = S.oppUni; S.uniform = u2 && u2 !== 'auto' ? u2 : S.p1Side; S.oppUni = u1 === 'alt' ? 'alt' : 'auto';
     if (S.uniform !== 'alt') S.uniform = S.p1Side;
-    this.panel = [null, null]; this.ready = [false, false]; this.cursor = null;
+    [S.mix1, S.mix2] = [S.mix2 || {}, S.mix1 || {}];
+    this.panel = [null, null]; this.ready = [false, false]; this.cursor = null; this.edit = null;
     Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
   },
   setPlayers(n) {
-    const S = this.S(); S.opp = n === 2 ? 'p2' : 'cpu'; this.panel = [null, null]; this.ready = [false, false]; this.cursor = null;
+    const S = this.S(); S.opp = n === 2 ? 'p2' : 'cpu'; this.panel = [null, null]; this.ready = [false, false]; this.cursor = null; this.edit = null;
     Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
   },
   /* ---------- the panel beside a player's team: uniforms, the locker room, the program, ready ---------- */
   items(who) {
     const S = this.S(), side = this.sideOf(who), two = this.two();
-    const L = [{ k: 'uni', label: 'Uniform', opts: [['home', 'Home'], ['away', 'Away'], ['alt', 'Alternate']], val: who === 'p2' ? (S.oppUni && S.oppUni !== 'auto' ? S.oppUni : side) : (S.uniform === 'alt' ? 'alt' : S.uniform || side) }];
-    if (!two) L.push({ k: 'cpuUni', label: 'CPU uniform', opts: [['auto', 'Auto contrast'], ['home', 'Home'], ['away', 'Away'], ['alt', 'Alternate']], val: S.oppUni || 'auto' });
-    if (who === 'p1') L.push({ k: 'locker', label: 'Locker room ›', act: true });
+    const E = this.edit && this.edit.who === who ? this.edit : null;
+    if (E) {
+      // the uniform editor: the whole set, then each piece; Go back returns to the helmet
+      const mk = E.target === 'cpu' || who === 'p2' ? 'mix2' : 'mix1', m = S[mk] || {};
+      const setK = E.target === 'cpu' || who === 'p2' ? 'oppUni' : 'uniform';
+      const R = [{ k: 'set', label: 'Uniform set', opts: setK === 'oppUni' ? [['auto', 'Auto contrast'], ['home', 'Home'], ['away', 'Away'], ['alt', 'Alternate']] : [['home', 'Home'], ['away', 'Away'], ['alt', 'Alternate']], val: setK === 'oppUni' ? (S.oppUni || 'auto') : (S.uniform || side), setK }];
+      for (const [k, n] of UniMix.PIECES) R.push({ k: 'mix:' + k, label: n, opts: UniMix.opts(k), val: m[k] || 'base', mk });
+      R.push({ k: 'back', label: '‹ Go back', act: true });
+      return R;
+    }
+    const L = [{ k: 'uniEdit', label: 'Uniform ›', act: true }];
+    if (!two) L.push({ k: 'cpuEdit', label: 'CPU uniform ›', act: true });
     L.push({ k: 'prog', label: 'Program & lineup', act: true });
     L.push({ k: 'ready', label: two ? 'Ready up' : 'Ready · game options ›', act: true, go: true });
     return L;
@@ -22318,17 +22401,20 @@ const Matchup = {
   panelChange(who, d) {
     const P = this.panel[who === 'p1' ? 0 : 1]; if (!P) return; const it = this.items(who)[P.sel]; if (!it || !it.opts) return;
     const S = this.S(), i0 = Math.max(0, it.opts.findIndex(o => o[0] === it.val)), v = it.opts[(i0 + d + it.opts.length) % it.opts.length][0];
-    if (it.k === 'uni' && who === 'p1') S.uniform = v; else if (it.k === 'uni' || it.k === 'cpuUni') S.oppUni = v;
+    if (it.k === 'set') { S[it.setK] = v; S[it.setK === 'oppUni' ? 'mix2' : 'mix1'] = {}; }   // a whole set: every piece from it
+    else if (it.k.startsWith('mix:')) { const m = S[it.mk] = Object.assign({}, S[it.mk] || {}); m[it.k.slice(4)] = v; }
     Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
   },
   panelPick(who) {
     const i = who === 'p1' ? 0 : 1, P = this.panel[i]; if (!P) return; const it = this.items(who)[P.sel]; if (!it) return;
     if (it.opts) return this.panelChange(who, 1);
     Sfx.click && Sfx.click();
-    if (it.k === 'locker') { this.close(); Custom.open('teams'); return; }
+    if (it.k === 'uniEdit' || it.k === 'cpuEdit') { this.edit = { who, target: it.k === 'cpuEdit' ? 'cpu' : who }; P.sel = 0; this.render(); return; }
+    if (it.k === 'back') { const was = this.edit && this.edit.target === 'cpu' ? 1 : 0; this.edit = null; P.sel = was; this.render(); return; }
     if (it.k === 'prog') { this.prog = this.prog === who ? null : who; this.render(); return; }
     if (it.k === 'ready') {
       this.ready[i] = true; this.panel[i] = null;
+      this.edit = null;
       if (!this.two() || (this.ready[0] && this.ready[1])) { this.stage = 'options'; this.optI = 0; }
       this.render();
     }
@@ -22363,6 +22449,7 @@ const Matchup = {
     Sfx.click && Sfx.click();
     if (this.stage === 'options') { this.stage = 'teams'; this.ready = [false, false]; this.render(); return; }
     if (this.prog) { this.prog = null; this.render(); return; }
+    if (this.edit) { this.edit = null; this.render(); return; }
     if (this.panel[0] || this.panel[1]) { this.panel = [null, null]; this.render(); return; }
     this.close(); UI.title();
   },
@@ -22412,16 +22499,21 @@ const Matchup = {
   half(side) {
     const S = this.S(), def = College.byIndex(this.sideTeam(side)), U = College.units(def), who = this.sideWho(side), facing = side === 'away' ? 1 : -1;
     const sel = who === 'p1' ? !this.cursor : (who === 'cpu' && this.cursor === side) || who === 'p2';
-    const i = who === 'p2' ? 1 : 0, P = who === 'cpu' ? null : this.panel[i], rd = who !== 'cpu' && this.ready[i];
+    const i = who === 'p2' ? 1 : 0, rd = who !== 'cpu' && this.ready[i];
+    const cpuEd = this.edit && this.edit.target === 'cpu';
+    const owner = who === 'cpu' ? (cpuEd ? 'p1' : null) : (who === 'p1' && cpuEd ? null : who);
+    const P = owner ? this.panel[owner === 'p1' ? 0 : 1] : null;
     const sp = this.spin[side === 'away' ? 0 : 1]; this.spin[side === 'away' ? 0 : 1] = 0;
-    const img = HelmetArt.url(def, this.uniOf(side), facing);
+    const S0 = this.S(), mixH = (side === S0.p1Side ? S0.mix1 : S0.mix2) || {};
+    const ed = this.edit && (this.edit.target === 'cpu' ? who === 'cpu' : this.edit.who === who && who !== 'cpu');
+    const img = ed ? PlayerArt.url(def, this.lookOf(side), facing) : HelmetArt.url(def, mixH.helmet && mixH.helmet !== 'base' ? mixH.helmet : this.uniOf(side), facing);
     const sign = `<div class="mu-signs"><span class="mu-sign em">${Emblem.svg(def, 84)}</span><span class="mu-sign word" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">${esc(def.mascot)}</span></div>`;
-    const panel = P ? `<div class="mu-panel" role="menu" aria-label="${who === 'p1' ? 'Player 1' : 'Player 2'} options"><h4>${who === 'p1' ? 'Player 1' : 'Player 2'} · ${esc(def.school)}</h4>${this.items(who).map((it, k) => `<button class="mu-item ${k === P.sel ? 'on' : ''} ${it.go ? 'go' : ''}" data-who="${who}" data-k="${k}" role="menuitem">${it.opts ? `<span>${esc(it.label)}</span><em><i data-d="-1">‹</i>${esc((it.opts.find(o => o[0] === it.val) || it.opts[0])[1])}<i data-d="1">›</i></em>` : `<span>${esc(it.label)}</span>`}</button>`).join('')}<small>${who === 'p1' ? (this.two() ? 'W/S move · A/D change · Enter select' : '↑↓ move · ←→ change · Enter select') : '↑↓ move · ←→ change · Shift select'}</small></div>` : '';
-    return `<section class="mu-half ${side} ${sel ? 'sel' : ''}" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">
+    const panel = P ? `<div class="mu-panel ${ed ? 'edit' : ''}" role="menu" aria-label="${owner === 'p1' ? 'Player 1' : 'Player 2'} options"><h4>${ed ? 'Edit uniform' : owner === 'p1' ? 'Player 1' : 'Player 2'} · ${esc(def.school)}</h4>${this.items(owner).map((it, k) => `<button class="mu-item ${k === P.sel ? 'on' : ''} ${it.go ? 'go' : ''}" data-who="${owner}" data-k="${k}" role="menuitem">${it.opts ? `<span>${esc(it.label)}</span><em><i data-d="-1">‹</i>${esc((it.opts.find(o => o[0] === it.val) || it.opts[0])[1])}<i data-d="1">›</i></em>` : `<span>${esc(it.label)}</span>`}</button>`).join('')}<small>${owner === 'p1' ? (this.two() ? 'W/S move · A/D change · Enter select' : '↑↓ move · ←→ change · Enter select') : '↑↓ move · ←→ change · Shift select'}${ed ? ' · Esc go back' : ''}</small></div>` : '';
+    return `<section class="mu-half ${side} ${sel ? 'sel' : ''} ${ed ? 'editing' : ''}" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">
       <div class="mu-bg"></div>
       <div class="mu-label">${side === 'away' ? 'AWAY' : 'HOME'}</div>
       <div class="mu-rat"><div><b>${def.rating}</b><span>OVR</span></div><div class="dim"><b>${U.off}</b><span>OFF</span></div><div><b>${U.def}</b><span>DEF</span></div></div>
-      <div class="mu-helm ${sp ? 'spin' + (sp > 0 ? 'D' : 'U') : ''}">${img ? `<img src="${img}" alt="${esc(def.school)} helmet">` : Emblem.svg(def, 220)}</div>
+      <div class="mu-helm ${ed ? 'player' : ''} ${sp ? 'spin' + (sp > 0 ? 'D' : 'U') : ''}">${img ? `<img src="${img}" alt="${esc(def.school)} ${ed ? 'uniform' : 'helmet'}">` : Emblem.svg(def, 220)}</div>
       <div class="mu-name"><div><b>${esc(def.abbr)}</b><em>${esc(def.mascot)}</em></div><div class="mu-arrows"><button data-turn="${side}" data-d="-1" aria-label="Previous team">▲</button><button data-turn="${side}" data-d="1" aria-label="Next team">▼</button></div></div>
       <div class="mu-who">${this.head(who)}${rd ? '<span class="mu-rd">READY</span>' : ''}${who === 'cpu' && this.cursor === side ? '<span class="mu-rd sel">P1 SELECTING</span>' : ''}</div>
       ${sign}${panel}
@@ -34498,7 +34590,12 @@ const Game = {
     if (s.p1Side) o.home = s.p1Side === 'away' ? 1 : 0;   // the side Player 1 picked on the matchup screen
     if (event && event.neutral) o.home = s.desig === 'opp' ? 1 : 0;   // the designated home team at a neutral site
     // the opponent's uniform when you pick one (otherwise the CPU picks a set that reads against yours)
-    if (s.oppUni && s.oppUni !== 'auto') { const L = Loadouts.forMatch(teamDefs, new Set(humans.map(h => h.team)), s.uniform); L[1] = Gear.defaults(teamDefs[1], s.oppUni); o.looks = L; }
+    if ((s.oppUni && s.oppUni !== 'auto') || UniMix.any(s.mix1) || UniMix.any(s.mix2)) {
+      const L = Loadouts.forMatch(teamDefs, new Set(humans.map(h => h.team)), s.uniform);
+      if (s.oppUni && s.oppUni !== 'auto') L[1] = Gear.defaults(teamDefs[1], s.oppUni);
+      L[0] = UniMix.apply(teamDefs[0], L[0], s.mix1); L[1] = UniMix.apply(teamDefs[1], L[1], s.mix2);   // pieces mixed in the uniform editor
+      o.looks = L;
+    }
     this.startMatch(o);
     if (event) setTimeout(() => UI.banner({ text: event.name.toUpperCase(), sub: `${event.round}${event.city ? ' · ' + event.city : ''}`, kind: 'info' }), 600);
     else if (College.rivals(teamDefs[0], teamDefs[1])) setTimeout(() => UI.banner({ text: 'RIVALRY GAME', sub: `${teamDefs[0].school} vs ${teamDefs[1].school}`, kind: 'info' }), 600);
