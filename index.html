@@ -36006,6 +36006,8 @@ const Cam = {
       if (this.cp) out.lerp(this.cp.p, 0.5);
       out.x = clamp(out.x, -ENDLINE_X, ENDLINE_X); out.z = clamp(out.z, -HALF_W, HALF_W);
       out.y = 0;
+      // a kickoff or punt in the air: the hang-time shot from behind the return team, facing the kick coming down
+      if ((play.kind === 'kickoff' || play.kind === 'punt') && play.kicked && (b.kind === 'kick' || b.kind === 'punt') && play.recv != null) return 'kickair';
       return b.kind === 'kick' || b.kind === 'punt' ? 'far' : 'air';
     }
     out.copy(b.pos); out.y = 0;
@@ -36075,6 +36077,9 @@ const Cam = {
     // the moment a return starts, cut straight to it (an interception turns the play around: gliding there
     // would sweep the camera through the players)
     if (retCam && this._retC !== retCam) { cut = true; }
+    // the kick is away: cut to the hang-time shot from the return team's side
+    if (kind === 'kickair' && this._kind0 !== 'kickair') cut = true;
+    this._kind0 = kind;
     this._retC = retCam;
     // switching to the cameraman's shot is a cut to his camera, not a glide through the players
     const povNow = !!(shot && shot.mode === 'group' && shot.data && shot.data.group && shot.data.group.camReady && Gfx.tvLive);
@@ -36165,6 +36170,11 @@ const Cam = {
       const side = play.kind === 'fg' ? -1.6 : 0;
       pos.set(k.pos.x - dir * 6.5, play.kind === 'fg' ? 2.9 : 4.2, k.pos.z + side);
       look.set(play.kind === 'fg' ? dir * ENDLINE_X : k.pos.x + dir * 30, play.kind === 'fg' ? 3.2 : 1, play.kind === 'fg' ? 0 : k.pos.z * 0.5);
+    } else if (kind === 'kickair' && m && m.play) {
+      // deep behind where it's coming down, low, looking back up the field at the ball and the coverage running down
+      const play = m.play, w0 = G.world, dR = w0.dir[play.recv], b = w0.ball, land = this.cp ? this.cp.p : (play.returner ? play.returner.pos : b.pos);
+      pos.set(land.x - dR * 15, 5.2, land.z * 0.75);
+      look.set(b.pos.x * 0.55 + (land.x + dR * 22) * 0.45, Math.min(9, 2 + b.pos.y * 0.35), b.pos.z * 0.5 + land.z * 0.3);
     } else if (this.career() && m && m.play && m.play.kind === 'scrimmage' && kind !== 'goalcam' && m.phase !== 'toss') {
       this.careerRig(dt, pos, look);
     } else if (mode === 'defview' && this.defRig(dt, pos, look)) {
