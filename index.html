@@ -1964,6 +1964,23 @@ body.cc-live #bug, body.cc-live #hint, body.cc-live #hurryChip { display: none !
 .field.road-set { display: block; } .field.road-set > label { display: block; margin-bottom: 6px; } .road-set .vol { display: grid; grid-template-columns: 1fr 1.4fr auto; align-items: center; gap: 10px; }
 .road-set .rs-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 6px 0; } .road-set .rs-row > span { font-size: 14px; color: #cfd7d0; }
 .road-set .vol { margin: 6px 0; } .road-set .vol > span { font-size: 14px; color: #cfd7d0; } .road-set .rs-keys { font-size: 12.5px; color: var(--dim); margin: 6px 0 8px; } .road-set #rReset { width: 100%; }
+
+/* ---- the scorebug lives at the bottom of the screen (on a big screen; phones keep it up top, clear of the touch
+   controls). What used to sit at the bottom centre moves up above it, and its slide-out strip opens upward ---- */
+@media (min-width: 900px) {
+  .bug { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  .bug .strip { top: auto; bottom: 100%; transform: translate(-50%, 6px); margin: 0 0 4px; border-radius: 5px 5px 0 0; }
+  .bug .strip.on { transform: translate(-50%, 0); }
+  .hurry-chip { top: auto !important; bottom: calc(100% + 6px); }
+  .bug[data-sty="nbc"] .pc, .bug[data-sty="nbc"] .dd { top: auto; bottom: 100%; border-radius: 4px 4px 0 0; }
+  .bug[data-sty="nbc"] .strip { top: auto; bottom: calc(100% + 24px); }
+  .bug[data-sty="fox"] .strip { top: auto; bottom: 100%; }
+  .battle, .meter, .tossbox { bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
+  .trench { bottom: calc(env(safe-area-inset-bottom, 0px) + 160px); }
+  #celebPrompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 13vh + 60px); }
+  .hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
+  .evtag { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+}
 </style>
 
 <div id="game"></div>
