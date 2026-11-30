@@ -16763,7 +16763,7 @@ const GEAR_OPTS = {
   sleeve: [['none', 'Plain'], ['two', 'Twin bands'], ['tri', 'Triple bands']],
   pantsStripe: [['none', 'None'], ['single', 'Single'], ['double', 'Double']],
   pantsLen: [['standard', 'Below the knee'], ['short', 'Above the knee']],
-  cleat: [['speed', 'Speed low'], ['control', 'Mid control'], ['lineman', 'High lineman']],
+  cleat: [['speed', 'Speed low']],   // Speed low only (mid control and high lineman retired)
   cleatFinish: [['matte', 'Matte'], ['gloss', 'Gloss'], ['metallic', 'Metallic']],
   mouth: [['none', 'None'], ['hang', 'Hanging'], ['mouth', 'In mouth']],
   mouthShape: [['pacifier', 'Pacifier lip guard'], ['standard', 'Standard'], ['lip', 'Lip shield'], ['fang', 'Fang']],
@@ -16890,7 +16890,15 @@ const Gear = {
   /* the shell a player wears when his team has several picked (helmet.models): spread evenly by position */
   mixModel(L, slot, id) {
     const M = (L.helmet.models || []).filter(m => this.SCANNED.includes(m));
-    if (M.length < 2) return M.length === 1 ? M[0] : L.helmet.model;
+    if (M.length === 1) return M[0];
+    if (M.length < 2) {
+      // every team, by default: a mix of SpeedFlex and F7 shells across the roster (about 55/45), the same player
+      // in the same shell every game; a team that picked its own shell list (above) or a single non-mix shell keeps it
+      if (L.helmet.model !== 'speedflex' && L.helmet.model !== 'f7') return L.helmet.model;
+      let h = 2166136261; const k = String(slot || id || 0) + '|' + (L.helmet.shell || 0) + '|' + (L.jersey ? L.jersey.color : 0);
+      for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return ((h >>> 0) % 100) < 45 ? 'f7' : 'speedflex';
+    }
     const SL = ['QB', 'RB', 'X', 'Z', 'SL', 'TE', 'LT', 'LG', 'C', 'RG', 'RT', 'LE', 'LDT', 'RDT', 'RE', 'WLB', 'MLB', 'SLB', 'LCB', 'RCB', 'FS', 'SS'];
     let i = SL.indexOf(slot); if (i < 0) i = ((id || 0) * 2654435761 >>> 0) % 97;
     return M[i % M.length];
@@ -16910,6 +16918,7 @@ const Gear = {
   /* the outfit layer: a team (or a park game) can be in pads, shirts or skins; a player's own casual clothes ride on top */
   resolve(L, p, featured) {
     const g = this.resolve0(L, p, featured);
+    if (g.cleats) g.cleats.style = 'speed';   // everyone in Speed low cleats
     if (p.outfitOv) g.outfit = p.outfitOv;
     if (p.casualOv) g.casual = { ...(g.casual || {}), ...p.casualOv };
     // a won star jersey: his number on your shirt
@@ -16937,7 +16946,6 @@ const Gear = {
     else if (p.role === 'LB' || p.role === 'TE') { const q = r(); g.helmet.mask = q < 0.5 ? 'robot' : '3bar'; }
     else if (r() < 0.3) g.helmet.mask = r() < 0.5 ? 'skill' : '2bar';
     if (g.helmet.visor === 'none' && r() < (skill ? 0.35 : 0.12)) g.helmet.visor = r() < 0.5 ? 'clear' : 'smoke';
-    if (big) g.cleats.style = 'lineman'; else if (p.role === 'LB' || p.role === 'TE') g.cleats.style = 'control';
     if (r() < 0.35) g.cleats.color = r() < 0.5 ? WHITE : BLACK;
     r();
     g.acc.mouthShape = ['pacifier', 'pacifier', 'standard', 'lip', 'fang'][(r() * 5) | 0];
