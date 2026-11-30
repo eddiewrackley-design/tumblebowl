@@ -1339,6 +1339,9 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 #ovCall .card.sugg { border-color: #f5c518; box-shadow: 0 0 0 1px rgba(245,197,24,0.35) inset; position: relative; }
 #ovCall .card.sugg .d { color: #f5c518; font-weight: 700; }
 #ovCall .sbadge { position: absolute; top: 8px; right: 8px; font: 900 10px/1 "Barlow Semi Condensed", Arial, sans-serif; letter-spacing: 0.12em; background: #f5c518; color: #111; padding: 3px 6px; border-radius: 4px; z-index: 1; }
+#ovCall .sheet { position: relative; }
+#ovCall .call-ctl { position: absolute; top: 14px; right: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 10px; }
+#ovCall .call-ctl kbd { font-size: 11px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.85; }
 #ovCall .sugg-note { margin: 0 0 10px; font-size: 13px; opacity: 0.8; grid-column: 1 / -1; }
 /* ---------- loading screen (before every game): the matchup, your controls, a tip, Space to skip ---------- */
 #tbLoad { position: fixed; inset: 0; z-index: 120; display: grid; grid-template-rows: auto 1fr auto; color: #eef1ea; font-family: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif; background: #07090c; overflow: hidden; }
@@ -9996,7 +9999,7 @@ const Keys = { down: new Set(), q: [] };
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Quote', 'Slash', 'Enter'].includes(e.code)) e.preventDefault();   // ' and / open quick-find in some browsers
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Quote', 'Slash', 'Enter', 'F1'].includes(e.code)) e.preventDefault();   // ' and / open quick-find in some browsers
     if (e.ctrlKey && typeof RoadCtl !== 'undefined' && RoadCtl.active() && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyJ', 'KeyK', 'KeyL'].includes(e.code)) e.preventDefault();   // Ctrl is the Shift Lock key in a Road game: Ctrl+S / Ctrl+D shouldn't save or bookmark the page
     if (!Keys.down.has(e.code)) Keys.q.push(e.code);
     Keys.lastT = performance.now();
@@ -34475,7 +34478,7 @@ const Onboard = {
         ['Ball carrier', [[K.juke, 'Juke (direction picks the move)'], [K.stiff, 'Stiff-arm'], [K.truck, 'Truck'], [K.hurdle, 'Hurdle (timed over the man ahead)'], [K.dive, 'Dive'], [kn(KB1.show[0]), 'Showboat'], [K.mash, 'Mash: break tackles']]],
         ['Passing & catching', [[K.throw, 'Throw to receiver 1–5'], [K.lob, 'Hold for a lob'], [K.catch, 'Catch (time it)'], [kn(S.jumpKey || 'KeyE'), 'Jump-ball contest'], ['Space', 'Jump (Road & Park)'], [K.catch + ' before the throw', 'Call for the ball (Park)']]],
         ['Defense', [[K.tackle, 'Tackle'], [K.hit, 'Shoulder hit'], [K.dive, 'Dive / chop at the ankles'], [K.catch, 'Play the ball / intercept'], [K.swat, 'Swat (Park: ' + kn(KB1.lob[0]) + ')']]],
-        ['Game', [[K.pick, 'Pick a play'], [K.change, 'Change the play'], [K.art, 'Play art'], [kn(KB1.to[0]), 'Timeout'], [K.cam, 'Camera'], ['R', 'Replay'], [kn(S.celebKey || 'KeyC') + ' / ' + kn(S.celebQuick || 'KeyX'), 'Celebrate / quick celebrate'], [lock === 'ControlLeft' ? 'Ctrl' : kn(lock), 'Shift Lock (Player Focus camera)'], [K.pause, 'Pause & settings']]],
+        ['Game', [[K.pick, 'Pick a play'], [K.change, 'Change the play'], ['F1', 'Controls (from the play-call menu)'], [K.art, 'Play art'], [kn(KB1.to[0]), 'Timeout'], [K.cam, 'Camera'], ['R', 'Replay'], [kn(S.celebKey || 'KeyC') + ' / ' + kn(S.celebQuick || 'KeyX'), 'Celebrate / quick celebrate'], [lock === 'ControlLeft' ? 'Ctrl' : kn(lock), 'Shift Lock (Player Focus camera)'], [K.pause, 'Pause & settings']]],
         ['Mouse', [['Left drag', 'Turn the Player Focus camera'], ['Right drag', 'Turn the Player Focus camera'], ['Wheel', 'Zoom the Player Focus camera'], ['Click (Park)', 'Mouse look: the cursor hides, the mouse turns the camera'], ['Click', 'Menus and play cards']]],
       ];
     }
@@ -34605,7 +34608,7 @@ const Onboard = {
     el.querySelector('#obCvBack').onclick = () => { Sfx.click && Sfx.click(); this.closeControls(); };
     const t = el.querySelector('.ob-tabs button.on'); if (t) t.focus({ preventScroll: true });
   },
-  closeControls() { this.close(); const b = document.getElementById('pCtlView'); if (b) b.focus(); },
+  closeControls() { this._ctlShut = performance.now(); this.close(); const b = document.getElementById('pCtlView'); if (b) b.focus(); },
 
   /* ---------- announcements ---------- */
   /* now and then on loading into the menu: never twice in one visit, at most about once a day, sooner when
@@ -35023,12 +35026,14 @@ const Game = {
       if (!this.paused && Tutorial.key(code)) continue;
       if ((code === 'Escape' || code === 'Backspace') && this.attract && UI.menuView === 'mode' && !$('ovMenu').hidden && !(document.activeElement && document.activeElement.tagName === 'INPUT')) { const t = $('ovTeams'); if (!t || t.hidden) { UI.menuBack(); continue; } }
       if (code === 'Escape' || code === 'KeyP') {
+        if (typeof Onboard !== 'undefined' && ((Onboard.isOpen() && Onboard.mode === 'controls') || performance.now() - (Onboard._ctlShut || 0) < 250)) continue;   // the controls view handles its own Back (to Settings)
         if (Replay.active) { Replay.stop(); continue; }
         if (Cutscene.active) { Cutscene.skip(); continue; }
         if (QBreak.active && code === 'Escape') { /* the pause menu still works over the break */ }
         if (this.paused && UI.settingsOnly) { UI.togglePause(); continue; }
         if (this.mode && !this.attract) UI.togglePause();
-      } else if (code === 'Backquote' || code === 'F3') { this.debug = !this.debug; Gfx.dbg.visible = this.debug; $('dbg').hidden = !this.debug; }
+      } else if (code === 'F1' && this.match && this.match.phase === 'call' && !this.attract && !this.paused && !$('ovCall').hidden) UI.callControls();
+      else if (code === 'Backquote' || code === 'F3') { this.debug = !this.debug; Gfx.dbg.visible = this.debug; $('dbg').hidden = !this.debug; }
       else if (RoadCtl.key(code)) { /* Shift Lock toggled */ }
       else if (code === (this.settings.camKey || 'KeyV') && !this.attract && this.mode) Cam.cycle();
       else if (code === 'KeyR' && this.match && this.match.phase === 'dead' && !this.attract) Replay.start(null);
@@ -36052,7 +36057,7 @@ const UI = {
     } else if (Sandbox.active) {
       ctx = 'Physics sandbox';
       rows = [K('WASD', 'move'), K('Shift / 2×tap', 'sprint'), K('Space', 'jump'), K(kn('a'), w.ball.holder === Sandbox.you ? 'juke' : 'tackle'), K(kn('b'), w.ball.holder === Sandbox.you ? 'stiff-arm' : 'catch'), K(kn('tr'), 'truck'), K(kn('hu'), 'hurdle (auto-timed over the man ahead)'), K(kn('c'), 'dive'), K('hold F', 'throw'), K('T', 'pass to me'), K('G', 'take ball'), K('click', 'spawn')];
-    } else if (m.phase === 'call') { ctx = m.callEdit ? 'Change the play' : 'Pick a play'; rows = [K('1–9', 'choose'), K('W / S', 'formation'), K('click', 'choose'), K('pad', 'D-pad + A')]; if (m.callEdit) rows.push(K('Tab', 'keep current play')); }
+    } else if (m.phase === 'call') { ctx = m.callEdit ? 'Change the play' : 'Pick a play'; rows = [K('1–9', 'choose'), K('W / S', 'formation'), K('click', 'choose'), K('pad', 'D-pad + A'), K('F1', 'controls')]; if (m.callEdit) rows.push(K('Tab', 'keep current play')); }
     else if (m.phase === 'patchoice') { ctx = 'Try after touchdown'; rows = m.parkOne && m.parkOne() ? [K('1', 'go for 1'), K('2', 'go for 2')] : [K('1', 'kick'), K('2', 'go for two')]; }
     else if (m.phase === 'toss' && Pregame.active) { ctx = 'Team entrance'; rows = [K('any key', 'skip')]; }
     else if (m.phase === 'entrance') { ctx = 'Team entrance'; rows = [K('Space', 'skip')]; }
@@ -36327,7 +36332,7 @@ const UI = {
     if (!sections.length) { this.hideCall(); return; }
     const edit = m.callEdit && sections.some(s => s.side === 'off');
     const sit = `${m.downText()} · ball on ${yardLabel(m.spot).toLowerCase()}${m.o.practice ? '' : ' · ' + fmtClock(m.clock) + ' left in the ' + ['', '1st', '2nd', '3rd', '4th'][m.quarter]}`;
-    let html = '<div class="sheet">';
+    let html = '<div class="sheet"><button class="ghost call-ctl" id="callCtl" title="See the controls (Settings › Controls view)">🎮 Controls <kbd>F1</kbd></button>';
     for (const s of sections) {
       const keys = s.h.label === 'P2' && sections.length > 1 ? 'Num ' : '';   // once Player 1 has picked, the top-row 1-9 work for Player 2 too
       const cur = s.side === 'off' && edit ? `<div class="call-edit"><span>Changing from <b>${m.callEdit.call.name}</b></span><button class="ghost" id="callKeep">Keep ${m.callEdit.call.name} <kbd>Tab</kbd></button></div>` : '';
@@ -36342,6 +36347,7 @@ const UI = {
     ov.innerHTML = html; ov.hidden = false;
     ov.querySelectorAll('canvas').forEach(c => Diagram.draw(c, c.dataset.play, c.dataset.side));
     const keep = $('callKeep'); if (keep) keep.onclick = () => { m.cancelCallEdit(); Sfx.click(); };
+    const cc = $('callCtl'); if (cc) cc.onclick = () => this.callControls();
     ov.querySelectorAll('.ptab').forEach(b => b.addEventListener('click', () => {
       const h = Game.humans.find(q => q.team === +b.dataset.team); if (!h) return;
       (h.callPage || (h.callPage = { off: 0, def: 0 }))[b.dataset.side] = +b.dataset.pg; h.callIdx = 0; Sfx.click(); this.showCall();
@@ -36352,6 +36358,13 @@ const UI = {
       m.chooseCall(side, opts[i]); Sfx.click();
       if (m.phase === 'call') this.showCall();
     }));
+  },
+  /* the controls shortcut on the play-call menu: pauses into Settings and opens its Controls view
+     (Back returns to Settings; resume and the play-call menu is right where it was) */
+  callControls() {
+    Sfx.click && Sfx.click();
+    if (!Game.paused) this.togglePause();
+    Onboard.openControls();
   },
   showPat() {
     const m = Game.match, ov = $('ovCall');
