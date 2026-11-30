@@ -6779,9 +6779,9 @@ const AI = {
       case 'route': {
         if (B.checkT > 0) { // stay in and block, then leak out
           B.checkT -= dt;
-          const threat = AI.nearestOpp(p, w, q => q.brain && q.brain.job === 'rush' && hdist(q.pos, p.pos) < 4);
-          if (threat) { this.blockOn(p, threat.q, play.qb || p); return; }
-          if (B.checkT > 0) { p.desired.set(0, 0, 0); return; }
+          // in protection like any back: the free blitzer, else a chip on the edge, else fill beside the quarterback
+          if (B.checkT > 0) { const pp = B.pp || (B.pp = { home: p.pos.clone() }); this.passBlock(p, w, play, pp); return; }
+          p.engaged = null;
           B.wp = ROUTES.flat.map(([dn, o]) => new V3(p.pos.x + dir * dn * YD, 0, clamp(p.pos.z + Math.sign(p.pos.z - play.ballZ || 1) * o * YD, -HALF_W + 2.6, HALF_W - 2.6)));
           B.i = 0;
         }
@@ -6905,6 +6905,26 @@ const AI = {
     if (!qb) return;
     // (the hand fight itself is trench.js: an anchoring blocker sits down and gives no more ground)
     const TD = typeof Trench !== 'undefined' && Trench.duelOf(p);
+    // a back (or tight end) in protection never just stands there: pick up the free blitzer first, else help on
+    // the nearest edge rusher (a chip), else step up beside the quarterback and fill the pocket, square to the line
+    if (p.role !== 'OL') {
+      let tgt = null, ts = 1e9;
+      for (const d of play.defPlayers) {
+        if (d.state !== 'up') continue;
+        const job = d.brain && d.brain.job, dq = hdist(d.pos, qb.pos);
+        const coming = job === 'rush' || (play.t > 0.5 && dq < 9 && (d.vel.x * (qb.pos.x - d.pos.x) + d.vel.z * (qb.pos.z - d.pos.z)) > 0);
+        if (!coming || dq > 15) continue;
+        const free = !d.engaged && !(d.blockers > 0);
+        const sc = dq + (free ? 0 : 5) + (d.role === 'DL' ? 2.5 : 0) + (d.blockers || 0) * 3;
+        if (sc < ts) { ts = sc; tgt = d; }
+      }
+      if (tgt && (ts < 13 || play.t > 0.7)) { tgt.blockers = (tgt.blockers || 0) + 1; this.blockOn(p, tgt, qb); return; }
+      const side = B.side || (B.side = Math.sign(B.home.z - qb.pos.z) || 1);
+      const fill = _a.p.set(qb.pos.x + play.dir * 1.1 * YD, 0, qb.pos.z + side * 1.2 * YD);
+      AI.seek(p, fill, 0.7, 0.4); p.engaged = null; p.faceDir = new V3(play.dir, 0, 0);
+      if (p.fx) { p.fx.crouch = Math.max(p.fx.crouch || 0, 0.32); p.fx.arms = p.fx.arms || 'ready'; }
+      return;
+    }
     // set point: kick back into the pocket
     const setPt = B.home.clone(); setPt.x -= play.dir * Math.min(play.t * 3, 1.6);
     let best = null, bd = 6.5;
