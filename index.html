@@ -1225,6 +1225,55 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .tut-lv b em { font-style: normal; font-family: var(--f-body); font-size: 12px; font-weight: 600; color: var(--good); margin-left: 6px; letter-spacing: 0; }
 .tut-lv span span { display: block; color: var(--dim); font-size: 13.5px; line-height: 1.4; }
 .tut-lv .tut-list { margin-top: 4px; font-size: 12px; color: #b9c3bb; }
+/* ---------- loading screen (before every game): the matchup, your controls, a tip, Space to skip ---------- */
+#tbLoad { position: fixed; inset: 0; z-index: 120; display: grid; grid-template-rows: auto 1fr auto; color: #eef1ea; font-family: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif; background: #07090c; overflow: hidden; }
+#tbLoad .ld-bg { position: absolute; inset: 0; background: center / cover no-repeat; filter: saturate(0.85) brightness(0.42) blur(2px); transform: scale(1.06); animation: ldPan 22s linear forwards; }
+#tbLoad .ld-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,8,11,0.55) 0%, rgba(6,8,11,0.25) 35%, rgba(6,8,11,0.85) 100%); }
+@keyframes ldPan { from { transform: scale(1.06) translateX(-1.5%); } to { transform: scale(1.12) translateX(1.5%); } }
+#tbLoad > *:not(.ld-bg) { position: relative; }
+#tbLoad .ld-top { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 4vw, 48px); padding: clamp(14px, 3.5vh, 34px) 16px 6px; }
+#tbLoad .ld-team { display: flex; align-items: center; gap: 14px; min-width: 0; }
+#tbLoad .ld-team.r { flex-direction: row-reverse; text-align: right; }
+#tbLoad .ld-team svg { width: clamp(46px, 7vw, 84px); height: auto; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.6)); flex: none; }
+#tbLoad .ld-team b { display: block; font: 900 clamp(18px, 2.6vw, 34px)/1 "Big Shoulders Display", Impact, sans-serif; letter-spacing: 0.02em; text-transform: uppercase; }
+#tbLoad .ld-team em { display: block; font-style: normal; font-size: clamp(11px, 1.2vw, 14px); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.7; margin-top: 4px; }
+#tbLoad .ld-vs { text-align: center; }
+#tbLoad .ld-vs i { display: block; font: 900 clamp(16px, 2vw, 24px)/1 "Big Shoulders Display", Impact, sans-serif; font-style: normal; color: #f5c518; }
+#tbLoad .ld-vs small { display: block; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.65; margin-top: 6px; white-space: nowrap; }
+#tbLoad .ld-mid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(12px, 3vw, 36px); align-items: center; padding: 8px clamp(16px, 5vw, 64px); min-height: 0; }
+#tbLoad .ld-art { min-width: 0; display: flex; justify-content: center; }
+#tbLoad .ld-art > svg, #tbLoad .ld-art > .ob-desk { width: 100%; max-height: 46vh; }
+#tbLoad .ld-art .ob-desk { display: flex; align-items: center; } #tbLoad .ld-art .ob-desk svg { width: 100%; height: auto; max-height: 46vh; }
+#tbLoad .ld-art > svg { height: auto; }
+#tbLoad .ld-head { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #f5c518; font-weight: 800; margin-bottom: 8px; }
+#tbLoad .ld-head span { color: #eef1ea; opacity: 0.6; letter-spacing: 0.12em; }
+#tbLoad .ld-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; background: rgba(10,13,18,0.62); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px 16px; backdrop-filter: blur(6px); }
+#tbLoad .ld-legend h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.6; font-weight: 800; }
+#tbLoad .ld-row { display: flex; align-items: baseline; gap: 8px; font-size: 14px; line-height: 1.5; }
+#tbLoad .ld-row kbd { flex: none; min-width: 26px; text-align: center; padding: 1px 6px; border-radius: 5px; background: #1b222c; border: 1px solid #3a4552; border-bottom-width: 2px; font: 800 12px/1.5 "Barlow Semi Condensed", Arial, sans-serif; color: #fff; white-space: nowrap; }
+#tbLoad .ld-row span { opacity: 0.9; min-width: 0; }
+#tbLoad .ld-foot { padding: 10px clamp(16px, 5vw, 64px) clamp(14px, 3.5vh, 30px); display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; align-items: end; }
+#tbLoad .ld-tip { font-size: clamp(13px, 1.4vw, 16px); opacity: 0.88; min-height: 2.6em; } #tbLoad .ld-tip b { color: #f5c518; letter-spacing: 0.12em; font-size: 11px; display: block; text-transform: uppercase; }
+#tbLoad .ld-skip { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; opacity: 0.9; animation: ldBlink 1.6s ease-in-out infinite; white-space: nowrap; }
+#tbLoad .ld-skip kbd { padding: 2px 10px; border-radius: 6px; background: #f5c518; color: #111; font: 900 12px/1.6 "Barlow Semi Condensed", Arial, sans-serif; }
+@keyframes ldBlink { 50% { opacity: 0.55; } }
+#tbLoad .ld-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 800; }
+#tbLoad .ld-track { flex: 1; height: 4px; background: rgba(255,255,255,0.14); border-radius: 2px; overflow: hidden; }
+#tbLoad .ld-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--c1, #f5c518), var(--c2, #f5c518)); }
+@media (max-width: 760px), (max-height: 520px) {
+  #tbLoad .ld-mid { grid-template-columns: 1fr; overflow: auto; } #tbLoad .ld-art { display: none; }
+  #tbLoad .ld-legend { grid-template-columns: 1fr 1fr; gap: 8px 14px; padding: 10px 12px; } #tbLoad .ld-row { font-size: 12.5px; }
+  #tbLoad .ld-team em { display: none; } #tbLoad .ld-foot { grid-template-columns: 1fr; }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  #tbLoad .ld-top { padding-top: 10px; } #tbLoad .ld-team svg { width: 40px; } #tbLoad .ld-team b { font-size: 18px; }
+  #tbLoad .ld-mid { padding-top: 4px; padding-bottom: 0; overflow: hidden; } #tbLoad .ld-head { margin-bottom: 5px; }
+  #tbLoad .ld-legend { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 12px; padding: 8px 10px; }
+  #tbLoad .ld-legend section .ld-row:nth-child(n+6) { display: none; }
+  #tbLoad .ld-row { font-size: 11.5px; line-height: 1.35; gap: 5px; } #tbLoad .ld-row kbd { font-size: 10.5px; padding: 0 4px; min-width: 0; }
+  #tbLoad .ld-foot { padding-top: 4px; padding-bottom: 10px; gap: 4px; } #tbLoad .ld-tip { min-height: 0; font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { #tbLoad .ld-bg, #tbLoad .ld-skip { animation: none; } }
 /* tutorial: compact objective tracker on the left edge (bottom on phones), briefing card in the middle */
 #tutPanel { position: fixed; top: 76px; left: 14px; z-index: 30; width: min(330px, calc(100vw - 28px)); max-height: calc(100vh - 170px); overflow-y: auto; background: rgba(13,18,24,0.9); backdrop-filter: blur(6px); border: 1px solid var(--line); border-left: 4px solid var(--yellow); border-radius: 10px; padding: 10px 13px 10px; box-shadow: 0 14px 34px rgba(0,0,0,0.4); pointer-events: auto; animation: tpIn 0.35s ease; transition: border-color 0.2s; }
 #tutPanel.shake { animation: tpShake 0.36s ease; }
@@ -15985,6 +16034,88 @@ const ENTRANCES = {
    cheering big plays. The sideline logic (where they stand, stepping aside, getting run over) still lives in
    Gfx.stepSidelines: this only puts a real body where each figure is.
    ============================================================ */
+/* ============================================================
+   LOADING SCREEN: before every game, 20 seconds with the matchup, the controls for whatever you're playing
+   with (keyboard and mouse, a controller, or touch, read live from your settings), and a tip. Space (A on a
+   controller, a tap on a phone) skips it. The game waits underneath.
+   ============================================================ */
+const LoadScreen = {
+  active: false, el: null, t: 0, dur: 20,
+  TIPS: [
+    'Time your catch button as the ball arrives: a perfect press is the surest hands in the game.',
+    'Lower your shoulder (truck) into a smaller tackler; juke the big ones.',
+    'Tackle low. A tackler who stays high gets run over or bounces off.',
+    'Against tight coverage on the sideline, a high back-shoulder ball is only catchable by your man.',
+    'Rain and snow make the ball slippery: shorter, safer throws and two hands on the ball.',
+    'Dive at the ankles from in front; wrap up from behind.',
+    'A lob hangs in the air: great over the top, dangerous into a crowd.',
+    'A standing ball carrier is easy to put down. Keep your feet moving.',
+    'Hold your sprint for open field: tired legs get caught from behind.',
+    'Watch the safeties before the snap: one deep or two tells you where the hole is.',
+  ],
+  device() {
+    try { const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of l) if (g && g.connected) return 'controller'; } catch (e) { }
+    const S = (Game.settings || {}), coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    if (S.touch === 'on' || (S.touch !== 'off' && coarse)) return 'mobile';
+    return 'desktop';
+  },
+  show(o) {
+    this.hide(true);
+    const D = this.device(), defs = o.teamDefs || [], hi = o.home != null ? o.home : 0, H = defs[hi] || defs[0], A = defs[1 - hi] || defs[1];
+    const hex = (c) => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : (c || '#f5c518');
+    const team = (d, r) => !d ? '' : `<div class="ld-team${r ? ' r' : ''}">${typeof Emblem !== 'undefined' ? Emblem.svg(d, 84) : ''}<div><b>${esc(d.school || d.name || '')}</b><em>${esc(d.mascot || '')}</em></div></div>`;
+    const V = H && typeof venueFor === 'function' ? venueFor(H) : null;
+    const W = weatherOf(o.weather), when = o.night === false ? 'Day' : 'Night';
+    const mode = { match: 'Quick Match', dynasty: 'Dynasty', career: 'Road to the League', park: 'The Park', season: 'Season' }[o.mode] || (o.park ? 'The Park' : 'Game');
+    const L = Onboard.legend(D).filter(([g]) => g !== 'Mouse').slice(0, 4).map(([g, rows]) => [g, rows.slice(0, 5)]);
+    const art = D === 'desktop' ? `<div class="ob-desk">${Onboard.kbSVG(false)}</div>` : D === 'mobile' ? Onboard.phoneSVG(false) : Onboard.padSVG(false);
+    const devName = { desktop: 'Keyboard & mouse', mobile: 'Touch', controller: 'Controller' }[D];
+    const skip = D === 'controller' ? '<kbd>A</kbd> to skip' : D === 'mobile' ? 'Tap to skip' : 'Press <kbd>SPACE</kbd> to skip';
+    const bgs = (typeof TB_SHOTS !== 'undefined' && TB_SHOTS.modes) ? TB_SHOTS.modes.map(x => x.img) : [];
+    const bg = bgs.length ? bgs[Math.floor(Math.random() * bgs.length)] : '';
+    const el = this.el = document.createElement('div'); el.id = 'tbLoad'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Loading the game');
+    el.style.setProperty('--c1', hex(H && H.jersey)); el.style.setProperty('--c2', hex(A && A.jersey));
+    el.innerHTML = `<div class="ld-bg" style="background-image:url(${bg})"></div>
+      <header class="ld-top">${team(H, false)}<div class="ld-vs"><i>VS</i><small>${esc(mode)}${V ? ' · ' + esc(V.name) : ''}</small><small>${esc(when)} · ${esc(W.name)}</small></div>${team(A, true)}</header>
+      <main class="ld-mid"><div class="ld-art">${art}</div><div><div class="ld-head">How to play <span>· ${devName}</span></div>
+        <div class="ld-legend">${L.map(([g, rows]) => `<section><h4>${esc(g)}</h4>${rows.map(([k, w]) => `<div class="ld-row"><kbd>${esc(k)}</kbd><span>${esc(w)}</span></div>`).join('')}</section>`).join('')}</div></div></main>
+      <footer class="ld-foot"><div class="ld-tip"><b>Tip</b><span id="ldTip"></span></div><div class="ld-skip">${skip}</div>
+        <div class="ld-bar"><span id="ldPct">Loading 0%</span><div class="ld-track"><div class="ld-fill" id="ldFill"></div></div></div></footer>`;
+    document.body.appendChild(el);
+    this.active = true; this.t = 0; this.tipI = Math.floor(Math.random() * this.TIPS.length); this.tipT = 0; this.padA = true;
+    el.querySelector('#ldTip').textContent = this.TIPS[this.tipI];
+    el.addEventListener('pointerup', (e) => { if (D === 'mobile' || e.pointerType === 'touch') this.hide(); });
+    this.key = (e) => {
+      if (!this.active) return;
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); this.hide(); }
+      else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); }
+    };
+    window.addEventListener('keydown', this.key, true);
+    this.last = performance.now();
+    const tick = () => {
+      if (!this.active) return;
+      const now = performance.now(), dt = clamp((now - this.last) / 1000, 0, 0.25); this.last = now; this.t += dt; this.tipT += dt;
+      const k = Math.min(1, this.t / this.dur);
+      const f = this.el.querySelector('#ldFill'), p = this.el.querySelector('#ldPct');
+      if (f) f.style.width = (k * 100).toFixed(1) + '%';
+      if (p) p.textContent = k < 1 ? `Loading ${Math.floor(k * 100)}%` : 'Ready';
+      if (this.tipT > 6.5) { this.tipT = 0; this.tipI = (this.tipI + 1) % this.TIPS.length; const tp = this.el.querySelector('#ldTip'); if (tp) tp.textContent = this.TIPS[this.tipI]; }
+      // a controller's A button skips (once it has been released since the screen opened)
+      try { const l = navigator.getGamepads ? navigator.getGamepads() : []; let a = false; for (const g of l) if (g && g.connected && g.buttons[0] && g.buttons[0].pressed) a = true; if (a && !this.padA) return this.hide(); this.padA = a; } catch (e) { }
+      if (this.t >= this.dur) return this.hide();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  },
+  hide(quiet) {
+    if (this.key) window.removeEventListener('keydown', this.key, true);
+    this.key = null;
+    if (this.el) { this.el.remove(); this.el = null; }
+    const was = this.active; this.active = false;
+    if (was && !quiet) { Game.acc = 0; Game.last = performance.now(); for (const d of Object.values(Game.devs || {})) d.clearEdges && d.clearEdges(); Keys.q.length = 0; }
+  },
+};
+
 const SideReal = {
   list: [],
   ROLES: ['WR', 'WR', 'WR', 'RB', 'TE', 'OL', 'OL', 'OL', 'DL', 'DL', 'LB', 'LB', 'CB', 'CB', 'S', 'QB', 'K'],
@@ -33856,6 +33987,7 @@ const Game = {
   /* the world's physics and ball-handling numbers for a weather preset (the WEATHER table in core.js) */
   envFor(weather) { const W = weatherOf(weather); return { ...W, key: WEATHER[weather] ? weather : 'clear' }; },
   cleanup() {
+    LoadScreen.hide(true);
     if (this.match) this.match.alive = false;
     Replay.stop();
     Gfx.clearPlayers();
@@ -33953,6 +34085,7 @@ const Game = {
       Gfx.makeView(p, Gear.resolve(look, p, featured));
     }
     SideReal.setup(m);   // real bodies for the players on the sidelines
+    if (!attract && o.mode !== 'practice' && !(typeof Tutorial !== 'undefined' && Tutorial.active) && !o.noLoad) LoadScreen.show(o); else LoadScreen.hide(true);
     if (o.career) {
       const cp = careerP; humans[0].locked = cp; this.careerP = cp;
       CareerStats.reset(cp); RoadStats.reset(o.road ? cp : null);
@@ -34116,7 +34249,7 @@ const Game = {
     let steps = 0;
     if (Custom.active) { Custom.render(rdt); for (const d of Object.values(this.devs)) d.clearEdges(); requestAnimationFrame((t) => this.frame(t)); return; }
     if (Replay.active) Replay.update(rdt);
-    else if (!this.paused && this.world && !Tutorial.holding) {
+    else if (!this.paused && this.world && !Tutorial.holding && !LoadScreen.active) {
       if (this.slowT > 0) this.slowT -= rdt;
       this.acc += rdt * this.timeScale();
       try {
@@ -34193,7 +34326,7 @@ const Game = {
         Gfx.carrierOuter.scale.setScalar(1 + Math.sin(Gfx.clock * 6) * 0.04);
       }
     }
-    Storm.step(rdt); Pregame.step(rdt); Postgame.step(rdt); BowlFX.step(rdt); PlayArt.step(rdt); BoomCue.step(rdt); Cutscene.step(rdt); QBreak.step(rdt); if (typeof Mascots !== 'undefined') Mascots.step(rdt);
+    Storm.step(rdt); if (!LoadScreen.active) Pregame.step(rdt); Postgame.step(rdt); BowlFX.step(rdt); PlayArt.step(rdt); BoomCue.step(rdt); Cutscene.step(rdt); QBreak.step(rdt); if (typeof Mascots !== 'undefined') Mascots.step(rdt);
     Cam.update(rdt);
     Gfx.updateDebug(w);
     Gfx.crowdU.time.value = Gfx.clock; Gfx.crowdU.excite.value = Sfx.excite + (this.attract ? 0.25 : 0);
