@@ -12166,11 +12166,11 @@ const Gfx = {
   /* the turf shader: the painted field (lines, numbers, logos, mowing stripes) with real grass texture on top.
      Close up you see blades; far away it settles into gentle patches of colour. Never shiny. */
   turfDetail(mat, strength) {
-    const U = this.detailU || (this.detailU = { tex: { value: this.detailTex() }, k: { value: 1 } });
+    const U = this.detailU || (this.detailU = { tex: { value: this.detailTex() }, k: { value: 1 }, night: { value: 0 } });
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uDet = U.tex; sh.uniforms.uDetK = U.k; sh.uniforms.uDetS = { value: strength };
+      sh.uniforms.uDet = U.tex; sh.uniforms.uDetK = U.k; sh.uniforms.uDetS = { value: strength }; sh.uniforms.uTurfNight = U.night;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTurfW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTurfW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uDetK; uniform float uDetS; varying vec3 vTurfW;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform float uDetK; uniform float uDetS; uniform float uTurfNight; varying vec3 vTurfW;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           if (uDetK > 0.0) {
             vec2 q = vTurfW.xz;
@@ -12180,6 +12180,12 @@ const Gfx = {
             float g = (blades - 0.5) * 0.42 * (0.3 + 0.7 * near) + (speck - 0.5) * 0.2 + (patches - 0.5) * 0.42 + (patches2 - 0.5) * 0.3;
             diffuseColor.rgb *= 1.0 + uDetK * uDetS * g;
             diffuseColor.g *= 1.0 + uDetK * uDetS * (patches - 0.5) * 0.12;
+          }
+          // under the lights the turf is darker than in daylight, brightest in the middle and falling off
+          // toward the end zones and the sidelines
+          if (uTurfNight > 0.0) {
+            float fall = max(smoothstep(28.0, 62.0, abs(vTurfW.x)), smoothstep(20.0, 42.0, abs(vTurfW.z)));
+            diffuseColor.rgb *= 1.0 - uTurfNight * (0.44 + 0.2 * fall);
           }`);
     };
     mat.customProgramCacheKey = () => 'turf' + strength;
@@ -12270,7 +12276,15 @@ const Gfx = {
     const X = (yd) => (yd + 66) * PX;          // yd: -66..66 along length
     const Z = (yd) => (yd + 33) * sy;          // yd across
     // the turf: the classic green with five-yard mowing stripes, or a created school's own pattern and color
-    const TF = { indoor: ['#2f7d2c', '#3b8f35', '#378a32'], fall: ['#4d6328', '#5b7232', '#54692d'], green: ['#2f6b2a', '#3a7a31', '#357330'], blue: ['#1d3f7a', '#2a54a0', '#24498e'], red: ['#6a1c1c', '#8a2626', '#7a2222'], purple: ['#3a2260', '#4e2e82', '#452874'], black: ['#141518', '#24262b', '#1c1e22'], grey: ['#4a4e54', '#5c6168', '#53575d'], teal: ['#14504f', '#1c6a68', '#185d5b'], orange: ['#8a3e14', '#a84e1c', '#994618'] }[V && V.turfColor || 'green'] || ['#2f6b2a', '#3a7a31', '#357330'];
+    const TF = ({ indoor: ['#2f7d2c', '#3b8f35', '#378a32'], fall: ['#4d6328', '#5b7232', '#54692d'], green: ['#2f6b2a', '#3a7a31', '#357330'], blue: ['#1d3f7a', '#2a54a0', '#24498e'], red: ['#6a1c1c', '#8a2626', '#7a2222'], purple: ['#3a2260', '#4e2e82', '#452874'], black: ['#141518', '#24262b', '#1c1e22'], grey: ['#4a4e54', '#5c6168', '#53575d'], teal: ['#14504f', '#1c6a68', '#185d5b'], orange: ['#8a3e14', '#a84e1c', '#994618'] }[V && V.turfColor || 'green'] || ['#2f6b2a', '#3a7a31', '#357330']).slice();
+    // every school grows its own shade of green (Cal Coast keeps its classic turf; a chosen turf colour wins)
+    if ((!V || !V.turfColor || V.turfColor === 'green') && T && T.abbr !== 'CCB') {
+      const SH = [['#2f6b2a', '#3a7a31', '#357330'], ['#25592a', '#2f6a33', '#2a612e'], ['#22703a', '#2c8246', '#277a40'], ['#3a7d28', '#478f31', '#40862c'],
+        ['#46692a', '#527834', '#4c712f'], ['#1f6640', '#28774b', '#236e45'], ['#4a8a2c', '#589c35', '#519330'], ['#1d5a33', '#256a3c', '#216237'],
+        ['#356f24', '#41802c', '#3b7728'], ['#2b6233', '#36733d', '#316a38']];
+      let hsh = 0; for (const ch of String(T.abbr || T.name || '')) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+      TF.splice(0, 3, ...SH[hsh % SH.length]);
+    }
     g.fillStyle = TF[0]; g.fillRect(0, 0, c.width, c.height);
     const pat = V && V.turf || 'classic';
     if (pat === 'classic' || pat === 'wide') for (let i = -10; i < 10; i++) { const w = pat === 'wide' ? 10 : 5; if (pat === 'wide' && i % 2) continue; g.fillStyle = (pat === 'wide' ? (i / 2) % 2 : i % 2) ? TF[1] : TF[2]; g.fillRect(X(i * 5), Z(-26.67), w * PX + 1, 53.34 * sy); }
@@ -12731,6 +12745,7 @@ const Gfx = {
       this.scene.fog = this.scene.fog && this.scene.fog.isFog ? this.scene.fog : new THREE.Fog(0, 1, 2);
       this.scene.fog.color.copy(fogC); this.scene.fog.near = 140 + 20 * day; this.scene.fog.far = 520 + 80 * day;
     }
+    if (this.detailU) this.detailU.night.value = clamp(1 - day * 1.6, 0, 1);
     this.night = day < 0.3;   // anything that asks "is it dark?" (weather fog colours, splashes) gets the current answer
   },
 
