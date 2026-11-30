@@ -16409,7 +16409,20 @@ const SideReal = {
     for (const p of match.all) if (used[p.team]) used[p.team].add(p.num);
     let i = 0;
     for (const F of S.figs) {
-      if (F.kind !== 'player' || !Game.looks[F.team]) continue;
+      if ((F.kind !== 'player' && F.kind !== 'coach') || !Game.looks[F.team]) continue;
+      if (F.kind === 'coach') {
+        // a coach: a real body in the staff polo (team color), slacks, whistle, headset; the play sheet in hand
+        const p = new Player(F.team, 'LB', 0, {});
+        p.slot = 'CO' + (i++); p.sideline = true;
+        if (typeof Looks !== 'undefined' && Looks.apply) Looks.apply(p, `coach|${F.team}|${p.slot}|${Math.random()}`, null, null);
+        const L = Game.looks[F.team];
+        p.outfitOv = 'coach'; p.casualOv = { shirt: F.head ? L.jersey.color : (Math.random() < 0.5 ? L.jersey.color : 0x22262c), trim: L.jersey.trim };
+        p.coach = F.arms === 'sheet';
+        Gfx.makeView(p, Gear.resolve(L, p, false));
+        p.place(F.hx, F.hz, 0);
+        F.real = p; this.list.push(p);
+        continue;
+      }
       const role = pick(this.ROLES); let num = 0, k = 0;
       do { num = role === 'OL' || role === 'DL' ? 50 + Math.floor(Math.random() * 49) : 1 + Math.floor(Math.random() * 48); } while (used[F.team].has(num) && ++k < 60);
       used[F.team].add(num);
@@ -16440,6 +16453,10 @@ const SideReal = {
     if (F.pose === 'sit') {
       fx.crouch = 1.15; fx.sitBack = 0.35; fx.leanF = 0.1 + 0.08 * Math.sin(t * 0.4); fx.nod = 0.03;
       fx.arms = cheer > 0.4 ? 'clap' : F.arms === 'lap' ? 'lap' : 'knees';
+    } else if (F.kind === 'coach') {
+      // coaches: watching, arms folded or hands on hips (the play sheet in one hand); a clap for a big play
+      fx.arms = cheer > 0.4 ? 'clap' : F.arms === 'hips' ? 'hips' : F.arms === 'cross' ? 'cross' : null;
+      fx.leanF = 0.04; fx.twist = 0.05 * Math.sin(t * 0.2 + F.seed * 4);
     } else {
       fx.arms = cheer > 0.4 ? (F.seed < 0.55 ? 'cheer' : 'clap') : F.arms === 'hips' ? 'hips' : F.arms === 'cross' ? 'cross' : null;
       if (cheer > 0.4) fx.hop = 0.12 * cheer * Math.abs(Math.sin(t * 7.5));
@@ -17098,6 +17115,7 @@ const Gear = {
     if (g.cleats) g.cleats.style = 'speed';   // everyone in Speed low cleats
     if (p.outfitOv) g.outfit = p.outfitOv;
     if (p.casualOv) g.casual = { ...(g.casual || {}), ...p.casualOv };
+    if (g.outfit === 'coach' && g.acc) g.acc = { ...g.acc, gloveOn: false, sleeves: 'none', wrist: 'none', legSleeves: 'none', mouth: 'none' };   // bare hands on the sideline
     // a won star jersey: his number on your shirt
     if (p.casualOv && p.casualOv.num != null && g.outfit === 'shirt') { g.num = p.casualOv.num; g.jersey = { ...g.jersey, numColor: p.casualOv.numColor }; }
     return g;
@@ -36532,7 +36550,7 @@ const UI = {
     this.menuSel = sel || this.menuSel || 'match';
     const S = Game.settings;
     const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(S[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    const modes = [['match', 'Quick Match', 'Four quarters against the CPU or a friend on one keyboard.'], ['practice', 'Practice', 'Run reps of any play. Optional defense, no clock.'], ['sandbox', 'Physics Sandbox', 'Spawn bodies, launch balls, crash into things.'], ['career', 'Road to the League', 'High school senior to college star to the draft.'], ['dynasty', 'Dynasty Mode', 'Run any program for decades: recruiting, the portal, your staff, your career.'], ['create', 'Create Center', 'Build your own school, its players and its stadium.'], ['roster', 'Roster Editor', 'Edit every player on every school: name, number, size, look and ratings.'], ['tutorial', 'Tutorial', 'Beginner, Intermediate and Pro lessons: the basics, then the tricks.'], ['draft', 'Ultimate Draft Battle', 'Snake-draft a team, play it, win packs of uniforms and stadiums.']];
+    const modes = [['match', 'Quick Match', 'Four quarters against the CPU or a friend on one keyboard.'], ['practice', 'Practice', 'Run reps of any play. Optional defense, no clock.'], ['tutorial', 'Tutorial', 'Beginner, Intermediate and Pro lessons: the basics, then the tricks.'], ['sandbox', 'Physics Sandbox', 'Spawn bodies, launch balls, crash into things.'], ['career', 'Road to the League', 'High school senior to college star to the draft.'], ['dynasty', 'Dynasty Mode', 'Run any program for decades: recruiting, the portal, your staff, your career.'], ['create', 'Create Center', 'Build your own school, its players and its stadium.'], ['roster', 'Roster Editor', 'Edit every player on every school: name, number, size, look and ratings.'], ['draft', 'Ultimate Draft Battle', 'Snake-draft a team, play it, win packs of uniforms and stadiums.']];
     let setup = '';
     if (this.menuSel === 'match') setup = `<h3>Quick Match</h3>
       <section class="ms-sec"><h4>Matchup</h4>
