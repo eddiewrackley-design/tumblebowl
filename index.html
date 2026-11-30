@@ -11395,6 +11395,7 @@ const CelebAnim = {
   /* body: lean, crouch, twist, hops, raised knee, head nod. Called from Player.step after fx is reset. */
   body(p, a) {
     const fx = p.fx, t = a.t, e = this.w(a), A = a.data.anim, s = (x) => x * e;
+    if (a.data.scuf) { Scuffle.body(p, a, fx, s); return; }
     switch (A) {
       case 'fd_signal': fx.leanF = s(-0.04); break;
       case 'point_marker': fx.leanF = s(-0.05); fx.hop = s(t > 0.75 && t < 0.95 ? 0.05 : 0); break;
@@ -11598,6 +11599,7 @@ const CelebAnim = {
     const toward = (right, dir, up, o) => o.copy(jt[right ? J.RS : J.LS]).addScaledVector(dir, 0.6 * H).addScaledVector(UP, up * H);
     const TL = this._L, TR = this._R;
     let l = true, rr = true;
+    if (a.data.scuf) { if (Scuffle.arms(p, a, c, TL, TR, arm, hip)) { L.lerp(TL, e); R.lerp(TR, e); } return; }
     switch (A) {
       // first-down signals point in WORLD space along the offense's direction of advance (data.adv), with
       // whichever arm is on that side of his body right now, so the point is right whichever way he faces,
@@ -12042,6 +12044,7 @@ const CelebAnim = {
     const d = a.data, A = d.anim, t = a.t;
     p.sprint = false;
     p.desired.set(0, 0, 0);
+    if (d.scuf) { Scuffle.drive(p, a, d, t); return; }
     if (d.face) p.faceDir = d.face;
     if (A === 'swagger_walk') { p.desired.copy(d.face).multiplyScalar(t < a.dur - 0.4 ? 1.5 : 0); }
     else if (A === 'team_hype' && d.home) { p.faceDir = d.home; p.desired.copy(d.home).multiplyScalar(t > 0.2 && t < a.dur - 0.3 ? 1.55 : 0); }   // walking it back to the huddle
@@ -12175,6 +12178,178 @@ const CelebAnim = {
 };
 const _a_side = new V3();
 
+
+/* ---------------- after the whistle: trash talk and scuffles ----------------
+   Now and then two men from opposite sides who ended the play near each other get into it: words (a finger in
+   the chest, the "come on then" arms, a wave of the hand, or a helmet-to-helmet stare), and sometimes a shove,
+   a shove back, a grab of the jersey, until a teammate drags each of them off and an official steps in between.
+   Rivalry games are a lot chippier, and so are big hits, sacks, scores and late, close games. */
+const Scuffle = {
+  list: [], pend: null, play: null, ref: null,
+  reset() {
+    for (const p of this.list) { if (p.is('celeb') && p.act.data && p.act.data.scuf) p.act = null; p.celebCtl = null; p.faceDir = null; }
+    this.list = []; this.pend = null; this.ref = null;
+  },
+  busy() { return this.list.some(p => p.is('celeb') && p.act.data && p.act.data.scuf); },
+  /* the whistle: roll for it, and wait a beat for the bodies to get up */
+  onWhistle(m) {
+    this.reset();
+    const pl = m.play; if (!pl || !pl.kind || pl.kind === 'fg' || Game.attract || (m.o && (m.o.park || m.o.practice)) || Sandbox.active) return;
+    const T = m.teamDefs, rival = !!(T && College.rivals(T[0], T[1]));
+    const spicy = !!(pl.bigHitBy || pl.sackBy || pl.td || pl.intBy || pl.fumRecBy || pl.tflBy);
+    const close = m.quarter >= 4 && Math.abs(m.score[0] - m.score[1]) <= 8;
+    const odds = Math.min(0.8, (rival ? 0.45 : 0.12) + (spicy ? 0.15 : 0) + (close ? 0.1 : 0));
+    if (!chance(odds)) return;
+    this.pend = { t: 0.55 + Math.random() * 0.3, rival, play: pl };
+  },
+  step(m, dt) {
+    // done: hand the bodies back to their normal after-the-whistle selves
+    if (this.list.length) this.list = this.list.filter(p => { if (p.is('celeb') && p.act.data && p.act.data.scuf) return true; p.celebCtl = null; p.faceDir = null; return false; });
+    const P = this.pend; if (!P) { if (this.ref && (this.ref.t -= dt) <= 0) this.ref = null; return; }
+    if (m.play !== P.play) { this.pend = null; return; }
+    if ((P.t -= dt) > 0) return;
+    this.pend = null;
+    this.begin(m, P.rival);
+    if (this.ref && (this.ref.t -= dt) <= 0) this.ref = null;
+  },
+  free(p, m) {
+    if (!p || p.ghost || p.state !== 'up' || (p.act && p.act.type !== 'idle' && p.act.type !== 'celebrate' && p.act.type !== 'stumble')) return false;
+    if (Celeb.active.includes(p) || (Celeb.win && Celeb.win.p === p)) return false;
+    if (p.human && p.human.player === p) return false;   // never take a man away from the person steering him
+    return true;
+  },
+  begin(m, rival) {
+    const w = Game.world, pl = m.play, ok = (p) => this.free(p, m);
+    let a = null, b = null;
+    // the man who made the tackle and the man he put down come first; otherwise the closest pair from opposite sides
+    const tk = pl.lastTackler, car = pl.catcher || pl.returner || (w.ball.holder);
+    if (tk && car && tk.team !== car.team && ok(tk) && ok(car) && hdist(tk.pos, car.pos) < 5) { a = tk; b = car; }
+    if (!a) {
+      let best = 4.5;
+      const ps = w.players.filter(ok);
+      for (const x of ps) for (const y of ps) if (x.team === 0 && y.team === 1) { const d = hdist(x.pos, y.pos); if (d < best) { best = d; a = x; b = y; } }
+    }
+    if (!a || !b) return;
+    if (chance(0.5)) { const t = a; a = b; b = t; }
+    const fight = chance(rival ? 0.5 : 0.25);
+    const mk = (p, data, dur) => { p.startAct('celeb', dur, Object.assign({ scuf: true, at: null }, data)); p.celebCtl = (pp, dt) => CelebAnim.drive(pp, dt); this.list.push(p); };
+    if (!fight) {
+      // words: one jaws, the other jaws back (or just stares him down, or waves him off and walks away)
+      const dur = 2.6 + Math.random() * 0.9, va = Math.floor(Math.random() * 4), vb = pick([0, 1, 2, 3, 'off']);
+      mk(a, { anim: 'jaw', foe: b, v: va }, dur);
+      if (vb === 'off') mk(b, { anim: 'jaw', foe: a, v: 2, walkOff: 0.9 }, dur * 0.8); else mk(b, { anim: 'jaw', foe: a, v: vb, delay: 0.35 }, dur);
+      Bus.emit('trashTalk', { a, b, rival });
+      return;
+    }
+    // a scuffle: a shove, a shove back, hands on jerseys, then their teammates drag them apart
+    const dur = 4.2, pullAt = 2.55;
+    mk(a, { anim: 'scuf', foe: b, shoveAt: 0.45, grabAt: 1.65, pullAt }, dur);
+    mk(b, { anim: 'scuf', foe: a, shoveAt: 1.2, grabAt: 1.65, pullAt }, dur);
+    for (const [p, foe] of [[a, b], [b, a]]) {
+      const mate = w.players.filter(q => q !== p && q.team === p.team && ok(q) && !this.list.includes(q) && hdist(q.pos, p.pos) < 14).sort((x, y) => hdist(x.pos, p.pos) - hdist(y.pos, p.pos))[0];
+      if (mate) { mk(mate, { anim: 'restrain', mate: p, foe, pullAt }, dur); p.act.data.held = mate; }
+    }
+    this.ref = { x: (a.pos.x + b.pos.x) / 2, z: (a.pos.z + b.pos.z) / 2, t: dur + 0.5 };
+    if (rival && typeof UI !== 'undefined' && UI.bugStrip) UI.bugStrip('TEMPERS FLARE', null);
+    Bus.emit('scuffle', { a, b, rival });
+  },
+  /* where his body goes and which way he faces (CelebAnim.drive hands these to us) */
+  drive(p, a, d, t) {
+    const foe = d.foe, A = d.anim;
+    if (A === 'restrain') {
+      const M = d.mate; if (!M) return true;
+      const awayM = _a_side.subVectors(M.pos, d.foe.pos).setY(0); const L0 = awayM.length() || 1; awayM.multiplyScalar(1 / L0);
+      const want = new V3().copy(M.pos).addScaledVector(awayM, 0.7);
+      const dd = hdist(want, p.pos);
+      if (t < d.pullAt) { if (dd > 0.25) { p.desired.subVectors(want, p.pos).setY(0).multiplyScalar(Math.min(6.5, 1.8 + dd * 2.4) / Math.max(dd, 0.01)); p.sprint = dd > 4; } p.faceDir = _a_side.subVectors(M.pos, p.pos).setY(0).normalize().clone(); }
+      else { p.desired.copy(awayM).multiplyScalar(t < a.dur - 0.6 ? 1.5 : 0); p.desired.addScaledVector(_a_side.subVectors(want, p.pos).setY(0), 2); p.faceDir = awayM.clone().negate(); }
+      return true;
+    }
+    if (!foe) return false;
+    const to = new V3().subVectors(foe.pos, p.pos).setY(0), dist = to.length() || 1; to.multiplyScalar(1 / dist);
+    p.faceDir = to.clone();
+    if (A === 'jaw') {
+      if (d.walkOff != null && t > d.walkOff) { p.desired.copy(to).multiplyScalar(-1.3); p.faceDir = to.clone().negate(); return true; }   // waves him off and walks away
+      const gap = d.v === 3 ? 0.55 : 0.95;
+      if (dist > gap + 0.15) p.desired.copy(to).multiplyScalar(Math.min(2.2, (dist - gap) * 2.5));
+      else if (dist < gap - 0.15) p.desired.copy(to).multiplyScalar(-1);
+      return true;
+    }
+    if (A === 'scuf') {
+      // the shove itself: a big two-handed push that moves him back a couple of steps
+      if (!d.shoved && t >= d.shoveAt + 0.12 && dist < 1.4) { d.shoved = true; foe.vel.addScaledVector(to, 2.6); if (foe.act && foe.act.data) foe.act.data.rockT = foe.act.t; Sfx.thump && Sfx.thump(0.35); }
+      if (t < d.pullAt) {
+        const gap = t < d.grabAt ? 0.8 : 0.62;
+        if (t > d.shoveAt + 0.35 || t < d.shoveAt - 0.3) { if (dist > gap + 0.12) p.desired.copy(to).multiplyScalar(Math.min(2.6, (dist - gap) * 3)); }
+        if (t > d.grabAt) p.desired.addScaledVector(_a_side.set(-to.z, 0, to.x), 0.5 * Math.sin(t * 5.5));   // tussling
+      } else {
+        // dragged off by his teammate (or he walks it off himself), still jawing back over his shoulder
+        p.desired.copy(to).multiplyScalar(t < a.dur - 0.5 ? (d.held ? -1.45 : -1.1) : 0);
+      }
+      return true;
+    }
+    return false;
+  },
+  body(p, a, fx, s) {
+    const d = a.data, t = a.t, A = d.anim;
+    if (A === 'jaw') {
+      const t0 = t - (d.delay || 0); if (t0 < 0) return;
+      if (d.walkOff != null && t > d.walkOff) { fx.leanF = s(-0.02); fx.nod = s(0.04); return; }
+      const burst = Math.max(0, Math.sin(t0 * 6.5)) * (Math.sin(t0 * 1.7) > -0.3 ? 1 : 0.3);
+      fx.leanF = s(d.v === 3 ? 0.2 : 0.08 + 0.07 * burst); fx.nod = s(d.v === 3 ? 0.04 : 0.05 * Math.abs(Math.sin(t0 * 8)) * burst);
+      fx.twist = s(0.06 * Math.sin(t0 * 2.8)); fx.leanS = s(0.03 * Math.sin(t0 * 2.1));
+      return;
+    }
+    if (A === 'scuf') {
+      const push = t > d.shoveAt - 0.15 && t < d.shoveAt + 0.45 ? Math.sin(clamp((t - d.shoveAt + 0.15) / 0.6, 0, 1) * Math.PI) : 0;
+      const rock = d.rockT != null && t - d.rockT < 0.55 ? Math.sin(clamp((t - d.rockT) / 0.55, 0, 1) * Math.PI) : 0;
+      const grab = t > d.grabAt && t < d.pullAt + 0.3 ? 1 : 0;
+      fx.leanF = s(0.06 + 0.26 * push - 0.22 * rock + 0.14 * grab - (t > d.pullAt ? 0.06 : 0));
+      fx.twist = s(grab * 0.12 * Math.sin(t * 9) + 0.04 * Math.sin(t * 3));
+      fx.nod = s(t > d.pullAt ? 0.05 * Math.abs(Math.sin(t * 7)) : 0);
+      fx.crouch = s(0.05 * push);
+      return;
+    }
+    if (A === 'restrain') { fx.leanF = s(t > d.pullAt ? -0.12 : 0.05); fx.crouch = s(t > d.pullAt ? 0.08 : 0); }
+  },
+  /* hands: returns true when it set them (TL/TR are the targets) */
+  arms(p, a, c, TL, TR, arm, hip) {
+    const d = a.data, t = a.t, A = d.anim, { jt, f, r, chest, H } = c;
+    const foe = d.foe;
+    if (A === 'jaw') {
+      const t0 = t - (d.delay || 0);
+      if (t0 < 0) { hip(false, TL); hip(true, TR); return true; }
+      if (d.walkOff != null && t > d.walkOff) { arm(true, 0.12, 0.1 + 0.08 * Math.sin(t * 9), 0.32, TR); hip(false, TL); return true; }   // the wave-off
+      const to = foe ? _a_side.subVectors(foe.joints[J.NECK], jt[J.RS]).setY(0).normalize() : f;
+      if (d.v === 0) { const jab = Math.max(0, Math.sin(t0 * 7)); TR.copy(jt[J.RS]).addScaledVector(to, (0.3 + 0.24 * jab) * H).addScaledVector(UP, 0.02 * H); hip(false, TL); }
+      else if (d.v === 1) { const k = 0.5 + 0.5 * Math.sin(t0 * 4); arm(false, 0.22, -0.2 + 0.08 * k, 0.3 + 0.08 * k, TL); arm(true, 0.22, -0.2 + 0.08 * k, 0.3 + 0.08 * k, TR); }   // "come on then"
+      else if (d.v === 2) { arm(true, 0.16 + 0.12 * Math.sin(t0 * 6), 0.14, 0.22, TR); hip(false, TL); }   // waving him off
+      else { arm(false, 0.04, -0.42, 0.1, TL); arm(true, 0.04, -0.42, 0.1, TR); }   // arms down, chest out, helmets touching
+      return true;
+    }
+    if (A === 'scuf') {
+      const ext = t > d.shoveAt - 0.2 && t < d.shoveAt + 0.4 ? Math.sin(clamp((t - d.shoveAt + 0.2) / 0.6, 0, 1) * Math.PI) : 0;
+      if (t > d.grabAt && t < d.pullAt + 0.25 && foe && hdist(foe.pos, p.pos) < 1.3) {
+        // two fistfuls of jersey
+        TL.copy(foe.joints[J.NECK]).addScaledVector(r, -0.12 * H).addScaledVector(UP, -0.12 * H).addScaledVector(f, -0.05 * H);
+        TR.copy(foe.joints[J.NECK]).addScaledVector(r, 0.12 * H).addScaledVector(UP, -0.12 * H).addScaledVector(f, -0.05 * H);
+        return true;
+      }
+      if (t > d.pullAt + 0.25) { const to = foe ? _a_side.subVectors(foe.pos, p.pos).setY(0).normalize() : f; TR.copy(jt[J.RS]).addScaledVector(to, 0.5 * H).addScaledVector(UP, 0.08 * H); hip(false, TL); return true; }   // pointing back at him as he's pulled off
+      TL.copy(chest).addScaledVector(f, (0.2 + 0.44 * ext) * H).addScaledVector(r, -0.15 * H).addScaledVector(UP, 0.04 * H);
+      TR.copy(chest).addScaledVector(f, (0.2 + 0.44 * ext) * H).addScaledVector(r, 0.15 * H).addScaledVector(UP, 0.04 * H);
+      return true;
+    }
+    if (A === 'restrain' && d.mate) {
+      const M = d.mate;
+      if (hdist(M.pos, p.pos) > 1.4) return false;
+      TL.copy(M.joints[J.LS]).addScaledVector(UP, -0.04 * H); TR.copy(M.joints[J.RS]).addScaledVector(UP, -0.04 * H);
+      return true;
+    }
+    return false;
+  },
+};
+
 /* ---------------- controller: windows, playback, CPU celebrations, camera ---------------- */
 const Celeb = {
   win: null,        // the open celebration window: { kind, p, team, t, open, used }
@@ -12212,8 +12387,9 @@ const Celeb = {
   update(dt) {
     const G = Game, m = G.match;
     if (!m || G.attract || Sandbox.active) { if (this.win || this.active.length) this.reset(); return; }
-    if (m.phase !== 'dead') { if (this.win || this.active.length || this.shot) this.reset(); return; }
-    if (m.play !== this.lastPlay && m.phaseT > 0.05) { this.lastPlay = m.play; this.onWhistle(m); }
+    if (m.phase !== 'dead') { if (this.win || this.active.length || this.shot) this.reset(); if (Scuffle.list.length || Scuffle.pend) Scuffle.reset(); return; }
+    if (m.play !== this.lastPlay && m.phaseT > 0.05) { this.lastPlay = m.play; this.onWhistle(m); Scuffle.onWhistle(m); }
+    Scuffle.step(m, dt);
     const W = this.win;
     if (W) {
       W.t += dt;
@@ -12232,7 +12408,7 @@ const Celeb = {
       });
     }
     if (this.shot && (this.shot.until < Gfx.clock || !this.active.includes(this.shot.p))) this.shot = null;
-    m.holdForCeleb = !!(this.win && (this.win.open || this.win.pending || (this.win.human && !this.win.used))) || this.active.length > 0;
+    m.holdForCeleb = !!(this.win && (this.win.open || this.win.pending || (this.win.human && !this.win.used))) || this.active.length > 0 || Scuffle.busy() || !!Scuffle.pend;
     if (!this.win || this.win.open || this.win.used || !this.win.human) CelebWheel.prompt(null);
   },
   onWhistle(m) {
@@ -14344,6 +14520,8 @@ Object.assign(Gfx, {
     // snap everyone onto their spots when a new play is set up
     if (m.play !== S.refPlay) { S.refPlay = m.play; this.refTargets(); for (const F of S.refs) { if (F.hz < -100 || m.phase === 'presnap') { F.hx = F.tx; F.hz = F.tz; F.vx = F.vz = 0; } } }
     this.refTargets();
+    // a scuffle: the nearest official hustles in between them
+    if (typeof Scuffle !== 'undefined' && Scuffle.ref) { const B = Scuffle.ref; let best = null, bd = 1e9; for (const F of S.refs) { const dd = Math.hypot(F.hx - B.x, F.hz - B.z); if (dd < bd) { bd = dd; best = F; } } if (best) { best.tx = B.x; best.tz = B.z + 0.6; } }
     const b = w.ball, carrier = w.carrier ? w.carrier() : null, inPlay = m.phase === 'live' || (m.phase === 'dead' && m.phaseT < 0.8);
     for (const F of S.refs) {
       if (F.fall) { F.walk = 0; continue; }
