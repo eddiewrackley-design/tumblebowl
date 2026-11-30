@@ -22477,6 +22477,7 @@ const HelmetArt = {
       const G = Gear.resolve(L, p, false);
       // the matchup helmet: the school logo on the shell, no mouthpiece hanging off the facemask
       G.acc = Object.assign({}, G.acc, { mouth: 'none' });
+      G.helmet = Object.assign({}, G.helmet, { model: 'speedflex' });   // the matchup display always shows the SpeedFlex shell (the roster mix is on the field)
       const art = def.helmetArt || def.art;
       if (art) G.helmet = Object.assign({}, G.helmet, { decal: 'logo', logoArt: G.helmet.logoArt || art, logoP: G.helmet.logoP != null ? G.helmet.logoP : def.jersey });
       Gear.build(v, p, G);
