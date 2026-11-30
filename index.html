@@ -1731,6 +1731,23 @@ const Bus = {
 };
 
 /* joints of the shared skeleton */
+/* eyes on the ball without turning round: a receiver running under a deep ball (or the corner running with
+   him) keeps sprinting straight, body square to where he's going, and turns only his head back over his
+   shoulder to find it. He faces the ball only when it's in front of him or when he has to come back to it
+   (a back-shoulder throw, an underthrown ball), or in the last instant when it's arriving from in front.
+   Returns true when he's tracking it over his shoulder. */
+const _eob = new THREE.Vector3();
+function eyesOnBall(p, b, cpP, cpT, late = 0) {
+  const sp = p.speed;
+  if (sp > 3.2 && cpP && cpT > late) {
+    const vx = p.vel.x / sp, vz = p.vel.z / sp, bx = b.pos.x - p.pos.x, bz = b.pos.z - p.pos.z, bl = Math.hypot(bx, bz) || 1;
+    const ahead = (cpP.x - p.pos.x) * vx + (cpP.z - p.pos.z) * vz;
+    if ((bx * vx + bz * vz) / bl < 0.3 && ahead > 0.4) { p.faceDir = null; p.overShoulder = true; return true; }
+  }
+  p.overShoulder = false;
+  p.faceDir = _eob.subVectors(b.pos, p.pos).setY(0).normalize().clone();
+  return false;
+}
 const J = { HEAD: 0, NECK: 1, LS: 2, RS: 3, LE: 4, RE: 5, LHA: 6, RHA: 7, PEL: 8, LHIP: 9, RHIP: 10, LK: 11, RK: 12, LF: 13, RF: 14 };
 const NJ = 15;
 const JRAD = [0.14, 0.13, 0.09, 0.09, 0.06, 0.06, 0.05, 0.05, 0.13, 0.09, 0.09, 0.07, 0.07, 0.03, 0.03];
@@ -2808,9 +2825,12 @@ class Player {
         } else if (bp > 0.3 && ball && !air) want = wrapAng(Math.atan2(ball.pos.z - this.pos.z, ball.pos.x - this.pos.x) - this.heading) * 0.35;
       }
       if (this.stance === 'qb') want = Math.sin(S.idle * 0.9) * 0.55 + Math.sin(S.idle * 0.37) * 0.25;
-      // the neck turns about 80 degrees; beyond that the shoulders open to help
-      if (Math.abs(want) > 1.4) fx.twist = (fx.twist || 0) + clamp((Math.abs(want) - 1.4) * 0.4, 0, 0.35) * Math.sign(want);
-      want = clamp(want, -1.4, 1.4);
+      if (!air) this.overShoulder = false;
+      // the neck turns about 80 degrees; beyond that the shoulders open to help (tracking a deep ball over his
+      // shoulder he turns them further, and his chest stays pointed downfield)
+      const nk = 1.4, tw2 = this.overShoulder ? 0.55 : 0.35;
+      if (Math.abs(want) > nk) fx.twist = (fx.twist || 0) + clamp((Math.abs(want) - nk) * 0.5, 0, tw2) * Math.sign(want);
+      want = clamp(want, -nk, nk);
       S.hy = (S.hy || 0) + (want - (S.hy || 0)) * (1 - Math.exp(-dt * 8));
     }
     this.lookYaw = S.hy || 0;
@@ -3002,6 +3022,13 @@ class Player {
         }
         case 'reach': case 'catch': case 'swat': {
           const tgt = a.data.target || (ball ? ball.pos : null);
+          if (this.overShoulder && a.type !== 'swat' && ball && (ball.state === 'air' || a.type === 'catch')) {
+            // the over-the-shoulder basket catch: still running, hands up in front of his face, little fingers
+            // together, and the ball drops in over his shoulder. A high ball takes the hands up over the helmet.
+            const hi = clamp((ball.pos.y - 1.9) / 0.8, 0, 1);
+            for (const [hand, s2] of [[L, -1], [R, 1]]) hand.copy(jt[J.HEAD]).addScaledVector(f, (0.3 - 0.1 * hi) * H).addScaledVector(UP, (-0.06 + 0.3 * hi) * H).addScaledVector(r, s2 * 0.075 * H);
+            break;
+          }
           if (tgt && a.type === 'swat' && a.data.one) {
             // the one-handed rake: the near hand goes through the ball, the other arm swings back for balance
             const near = a.data.one > 0 ? [R, jt[J.RS]] : [L, jt[J.LS]], far = a.data.one > 0 ? [L, jt[J.LS], -1] : [R, jt[J.RS], 1];
@@ -4517,7 +4544,7 @@ class World {
     risk *= 1 + Math.max(0, rs - 19) / 12;   // only a real fastball is hard to hold (an ordinary bullet isn't)
     if (defending && b.tipped) risk *= 1.6;   // a ball already batted around: hard to pull in cleanly
     // attention: an over-the-shoulder ball is fine for a receiver tracking it; a ball he isn't looking for is not
-    risk *= expecting ? (facing < -0.2 ? 1.25 : 1) : (facing < 0 ? 2.2 : 1.3);
+    risk *= expecting ? (facing < -0.2 ? (p.overShoulder ? 1.08 : 1.25) : 1) : (facing < 0 ? 2.2 : 1.3);   // tracking it over his shoulder (running straight, head turned) is a skill, barely harder
     // contest: an opponent at the catch point, worse if he's playing the ball
     let contested = null, cd = 9;
     for (const o of this.players) {
@@ -5458,7 +5485,7 @@ Object.assign(World.prototype, {
     const need = dist / tLeft;
     if (dist > 0.05) p.desired.copy(to).multiplyScalar(Math.min(p.vmax, Math.max(need, dist > 0.6 ? 3 : 0)) / dist); else p.desired.set(0, 0, 0);
     p.sprint = need > p.vmax * 0.7;
-    p.faceDir = _w.h.subVectors(b.pos, p.pos).setY(0).normalize().clone();
+    eyesOnBall(p, b, jb.cp, jb.dur - jb.t, 0.32);
     p.swatIntent = false;
     // the animation: eyes up and hands rising on the way, the reach in the last moment and in the air
     const left = jb.dur - jb.t, A = p.jbA;
@@ -6950,7 +6977,7 @@ const AI = {
         const need = to.length() / Math.max(0.12, cp.t);
         p.desired.copy(to.normalize()).multiplyScalar(Math.min(p.vmax, need));
         if (need < 3 && p.speed > 2) p.desired.addScaledVector(p.vel, 0.25);
-        p.faceDir = _a.d.subVectors(b.pos, p.pos).setY(0).normalize().clone();
+        eyesOnBall(p, b, cp.p, cp.t);
         if (hdist(p.pos, cp.p) < 3 && cp.t < 0.55) p.startAct('reach', 0.45, {});
         if (p.y === 0 && p.leapNeed(b)) p.jump(1);   // only when the ball would otherwise sail over his hands
       } else if (p.brain && p.brain.job === 'route') this.job(p, w, play, dt);
@@ -6966,7 +6993,7 @@ const AI = {
     const near = dist < (deepS ? 26 : 16) && (p.brain.job === 'man' || p.brain.job === 'zone' || p.brain.job === 'spy');
     if (near && tArrive < cp.t + (deepS ? 0.8 : 0.45)) {
       AI.seek(p, cp.p, 1, 0.3);
-      p.faceDir = _a.d.subVectors(b.pos, p.pos).setY(0).normalize().clone();
+      eyesOnBall(p, b, cp.p, cp.t);   // a corner trailing on a fade runs with him, head turned, not backward
       // in front of the receiver (closer to the thrower) → play the ball for a pick; else swat
       const rec = target;
       const inFront = rec ? hdist(p.pos, play.qb ? play.qb.pos : b.pos) < hdist(rec.pos, play.qb ? play.qb.pos : b.pos) - 0.4 : true;
@@ -7513,22 +7540,29 @@ const QB = {
     let tight = false;
     for (const q of w.players) if (q.team !== qb.team && !q.ghost && q.state === 'up' && hdist(q.pos, rec.pos) < 2.6) { tight = true; break; }
     const goBall = tight && hdist(from, rec.pos) > 20;
+    // the back-shoulder throw: with a corner glued to him on a go ball near the sideline, a CPU quarterback will
+    // sometimes put it short and high to the outside, where only the receiver can get it: he has to stop, turn
+    // back and go up for it. Smarter quarterbacks see it more often.
+    const sideSign = Math.sign(rec.pos.z || rec.vel.z || 1);
+    const backSh = goBall && !qb.human && !this.steered(rec) && rec.speed > 5 && Math.abs(rec.pos.z) > HALF_W - 11 && chance((0.28 + 0.2 * clamp(qb.aware || 0.7, 0, 1)));
     // the release comes a beat after the decision (the wind-up): aim for where he'll be when the ball arrives,
     // counted from the moment it leaves the hand
     const rel = type === 'lob' ? 0.2 : type === 'touch' ? 0.16 : 0.13;
     const lead0 = this.steered(rec) ? rel : 0;
     for (let i = 0; i < 4; i++) {
-      target = this.lead(rec, T + 0.03 + lead0);   // hit him in stride, not a step in front of him
+      target = this.lead(rec, (T + 0.03 + lead0) * (backSh ? 0.34 : 1));   // hit him in stride, not a step in front of him (a back-shoulder ball: well short of him)
+      if (backSh) target.z += sideSign * 0.9;   // to his outside shoulder, away from the corner
       if (leadOffset) { target.add(leadOffset); target.x = clamp(target.x, -ENDLINE_X + 1, ENDLINE_X - 1); target.z = clamp(target.z, -HALF_W + 1.5, HALF_W - 1.5); }
       // bad timing moves the ball: early comes up short of him, late sails past him
       if (grade === 'early' || grade === 'late') { const dl = hdist(qb.pos, target), ux = (target.x - qb.pos.x) / (dl || 1), uz = (target.z - qb.pos.z) / (dl || 1), k = clamp(miss, -0.3, 0.3) * dl * (miss < 0 ? 0.55 : 0.4); target.x += ux * k; target.z += uz * k; }
-      target.y = goBall ? 2.75 : 1.3 * rec.H;   // (H ≈ height/1.88) chest to shoulder height: where a receiver wants it
+      target.y = backSh ? rand(2.35, 2.7) : goBall ? 2.75 : 1.3 * rec.H;   // (H ≈ height/1.88) chest to shoulder height: where a receiver wants it
       if (grade === 'late') target.y += clamp(miss, 0, 0.3) * 4; else if (grade === 'early') target.y -= clamp(-miss, 0, 0.3) * 2.5;   // high when late, at his knees when early
       if (goBall) {
         // a touch throw: take something off it until the ball has to go up at ~27° or more to get there, so
         // it hangs and drops in over his shoulder rather than screaming in on a line or floating to the moon
         let sp = speed; sol = this.solve(from, target, sp, false);
-        while (sp > 13 && Math.atan2(sol.vel.y, Math.hypot(sol.vel.x, sol.vel.z)) < 0.4) { sp -= 0.6; sol = this.solve(from, target, sp, false); }
+        const minA = backSh ? 0.24 : 0.4;
+        while (sp > 13 && Math.atan2(sol.vel.y, Math.hypot(sol.vel.x, sol.vel.z)) < minA) { sp -= 0.6; sol = this.solve(from, target, sp, false); }
       } else sol = this.solve(from, target, speed, lob);
       T = sol.T;
     }
@@ -7566,7 +7600,7 @@ const QB = {
       const eYaw = Math.atan2(v.z, v.x) - Math.atan2(sol.vel.z, sol.vel.x), eUp = Math.atan2(v.y, Math.hypot(v.x, v.z)) - Math.atan2(sol.vel.y, Math.hypot(sol.vel.x, sol.vel.z));
       qb.pendingThrow.reaim = { type, lob, speed, goBall, grade, miss, eYaw, eUp, H: rec.H };
     }
-    play.throwInfo = { rec, T, target, reachable: sol.reachable, power, lob: type !== 'bullet', type, grade, goBall };
+    play.throwInfo = { rec, T, target, reachable: sol.reachable, power, lob: type !== 'bullet', type, grade, goBall, backShoulder: backSh };
     Bus.emit('throwGrade', { qb, type, grade });
     return true;
   },
