@@ -12208,6 +12208,9 @@ const Scuffle = {
     const P = this.pend; if (!P) { if (this.ref && (this.ref.t -= dt) <= 0) this.ref = null; return; }
     if (m.play !== P.play) { this.pend = null; return; }
     if ((P.t -= dt) > 0) return;
+    // a celebration goes first: the scuffle starts once it's over (and the wheel is closed)
+    const W = Celeb.win;
+    if (Celeb.active.length || (W && (W.open || W.pending || (W.human && !W.used)))) { P.wait = (P.wait || 0) + dt; if (P.wait < 9) return; }
     this.pend = null;
     this.begin(m, P.rival);
     if (this.ref && (this.ref.t -= dt) <= 0) this.ref = null;
@@ -12250,7 +12253,6 @@ const Scuffle = {
       if (mate) { mk(mate, { anim: 'restrain', mate: p, foe, pullAt }, dur); p.act.data.held = mate; }
     }
     this.ref = { x: (a.pos.x + b.pos.x) / 2, z: (a.pos.z + b.pos.z) / 2, t: dur + 0.5 };
-    if (rival && typeof UI !== 'undefined' && UI.bugStrip) UI.bugStrip('TEMPERS FLARE', null);
     Bus.emit('scuffle', { a, b, rival });
   },
   /* where his body goes and which way he faces (CelebAnim.drive hands these to us) */
@@ -12420,7 +12422,9 @@ const Celeb = {
       // with the wheel off, a human's player just does the stock celebration; CPU players pick their own
       if (human) { W.used = true; return; }
       // the CPU celebrates most of its big moments (every touchdown and pick, nearly every sack and big hit)
-      const odds = { overhead: 1, touchdown: 1, int: 1, fumblerec: 1, sack: 0.95, tfl: 0.8, bighit: 0.9, pbu: 0.75, firstdown: 0.6 }[ev.kind] || 0.5;
+      // the CPU picks its spots: most touchdowns and picks, now and then the rest
+      const odds = { overhead: 0.6, touchdown: 0.8, int: 0.7, fumblerec: 0.65, sack: 0.5, tfl: 0.3, bighit: 0.4, pbu: 0.25, firstdown: 0.22 }[ev.kind] || 0.3;
+      if (!chance(odds)) { W.used = true; return; }
       const opts = this.options(ev.kind, ev.p);
       const taunt = W.beat && opts.find(c => c.needsBeat);
       const sig = ev.kind === 'touchdown' && m.teamDefs && m.teamDefs[ev.p.team] && m.teamDefs[ev.p.team].tdCeleb ? opts.find(c => c.id === m.teamDefs[ev.p.team].tdCeleb) : null;
@@ -12434,7 +12438,7 @@ const Celeb = {
       else if (schoolTD && chance(0.8)) this.choose(schoolTD);   // the school's own touchdown celebration
       else if (taunt && chance(0.75)) this.choose(taunt);   // a CPU receiver who just beat you usually lets you know about it
       else if (sig && chance(0.6)) this.choose(sig);   // the school's signature touchdown celebration
-      else if (chance(odds) && opts.length) this.choose(pick(opts)); else W.used = true;
+      else if (opts.length) this.choose(pick(opts)); else W.used = true;
     }
   },
   prompt(W) { CelebWheel.prompt(W); },
@@ -36160,6 +36164,11 @@ const Cam = {
       const d = w.dir[m.poss]; out.set(yardToX(m.spot, d) + d * 6, 0, (m.ballZ || 0) * 0.5); return 'pocket';
     }
     if (!play || !play.kind) { out.set(0, 0, 0); return 'near'; }
+    // after the whistle: when two of them get into it, the camera goes over to watch
+    if (m.phase === 'dead' && typeof Scuffle !== 'undefined' && Scuffle.busy()) {
+      const L = Scuffle.list.filter(p => p.is('celeb') && p.act.data && p.act.data.foe);
+      if (L.length) { out.set(0, 0, 0); for (const p of L) out.add(p.pos); out.multiplyScalar(1 / L.length); out.y = 0; return 'near'; }
+    }
     // field goals and extra points use a fixed goalpost camera from snap to result
     if (play.kind === 'fg' && (m.phase === 'live' || m.phase === 'dead')) { out.copy(play.holder.pos); out.y = 0; return 'goalcam'; }
     const h0 = G.humans[0];
