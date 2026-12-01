@@ -1469,6 +1469,10 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-panel h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.75; }
 .mu-item { display: flex; justify-content: space-between; align-items: center; width: 100%; background: transparent; border: 0; color: #e8eae6; padding: 10px 10px; border-radius: 6px; font: 700 16px/1.1 "Barlow Semi Condensed", Arial, sans-serif; cursor: pointer; text-align: left; gap: 10px; }
 .mu-item.on { background: #f2f2ee; color: #111; } .mu-item.go span { font-weight: 900; letter-spacing: 0.06em; } .mu-item.go.on { background: #4fd17a; }
+/* the Start box in the player's color: player 1 red, player 2 blue (the color settings) */
+.mu-panel .mu-item.go { background: color-mix(in srgb, var(--pcol) 70%, #000); color: #fff; margin-top: 4px; }
+.mu-panel .mu-item.go.on { background: var(--pcol); color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+.mu-panel.own-p1 { --pcol: var(--ring-p1, #e8262d); } .mu-panel.own-p2 { --pcol: var(--ring-p2, #2f7fff); }
 .mu-item em { font-style: normal; display: flex; align-items: center; gap: 8px; white-space: nowrap; } .mu-item em i { font-style: normal; font-weight: 900; padding: 0 4px; }
 .mu-panel small { display: block; margin-top: 8px; font-size: 11px; opacity: 0.6; letter-spacing: 0.06em; }
 .mu-prog { position: absolute; inset: 8% 6% 12%; z-index: 8; overflow: auto; background: rgba(10,12,16,0.96); border-radius: 12px; padding: 16px; }
@@ -23464,7 +23468,7 @@ const Matchup = {
     const L = [{ k: 'uniEdit', label: 'Uniform ›', act: true }];
     if (!two) L.push({ k: 'cpuEdit', label: 'CPU uniform ›', act: true });
     L.push({ k: 'prog', label: 'Program & lineup', act: true });
-    L.push({ k: 'ready', label: two ? 'Ready up' : 'Ready · game options ›', act: true, go: true });
+    L.push({ k: 'ready', label: 'Start', act: true, go: true });
     return L;
   },
   /* spin the player in the uniform editor (drag, or Q/E; Player 2: , and .) */
@@ -23596,7 +23600,7 @@ const Matchup = {
     const ed = this.edit && (this.edit.target === 'cpu' ? who === 'cpu' : this.edit.who === who && who !== 'cpu');
     const img = ed ? PlayerArt.url(def, this.lookOf(side), facing, this.rot || 0) : HelmetArt.url(def, mixH.helmet && mixH.helmet !== 'base' ? mixH.helmet : this.uniOf(side), facing);
     const sign = `<div class="mu-signs"><span class="mu-sign em">${Emblem.svg(def, 84)}</span><span class="mu-sign word" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">${esc(def.mascot)}</span></div>`;
-    const panel = P ? `<div class="mu-panel ${ed ? 'edit' : ''}" role="menu" aria-label="${owner === 'p1' ? 'Player 1' : 'Player 2'} options"><h4>${ed ? 'Edit uniform' : owner === 'p1' ? 'Player 1' : 'Player 2'} · ${esc(def.school)}</h4>${this.items(owner).map((it, k) => `<button class="mu-item ${k === P.sel ? 'on' : ''} ${it.go ? 'go' : ''}" data-who="${owner}" data-k="${k}" role="menuitem">${it.opts ? `<span>${esc(it.label)}</span><em><i data-d="-1">‹</i>${esc((it.opts.find(o => o[0] === it.val) || it.opts[0])[1])}<i data-d="1">›</i></em>` : `<span>${esc(it.label)}</span>`}</button>`).join('')}<small>${owner === 'p1' ? (this.two() ? 'W/S move · A/D change · Enter select' : '↑↓ move · ←→ change · Enter select') : '↑↓ move · ←→ change · Shift select'}${ed ? ' · Esc go back' : ''}</small></div>` : '';
+    const panel = P ? `<div class="mu-panel own-${owner} ${ed ? 'edit' : ''}" role="menu" aria-label="${owner === 'p1' ? 'Player 1' : 'Player 2'} options"><h4>${ed ? 'Edit uniform' : owner === 'p1' ? 'Player 1' : 'Player 2'} · ${esc(def.school)}</h4>${this.items(owner).map((it, k) => `<button class="mu-item ${k === P.sel ? 'on' : ''} ${it.go ? 'go' : ''}" data-who="${owner}" data-k="${k}" role="menuitem">${it.opts ? `<span>${esc(it.label)}</span><em><i data-d="-1">‹</i>${esc((it.opts.find(o => o[0] === it.val) || it.opts[0])[1])}<i data-d="1">›</i></em>` : `<span>${esc(it.label)}</span>`}</button>`).join('')}<small>${owner === 'p1' ? (this.two() ? 'W/S move · A/D change · Enter select' : '↑↓ move · ←→ change · Enter select') : '↑↓ move · ←→ change · Shift select'}${ed ? ' · Esc go back' : ''}</small></div>` : '';
     return `<section class="mu-half ${side} ${sel ? 'sel' : ''} ${ed ? 'editing' : ''}" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">
       <div class="mu-bg"></div>
       <div class="mu-label">${side === 'away' ? 'AWAY' : 'HOME'}</div>
