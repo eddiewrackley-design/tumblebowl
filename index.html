@@ -1433,6 +1433,11 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-who { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 17vh, 150px) + 10px); display: flex; align-items: center; gap: 10px; }
 .mu-half.away .mu-who { justify-content: flex-end; padding-right: 6%; } .mu-half.home .mu-who { padding-left: 6%; }
 .mu-head { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.45); padding: 3px 9px 3px 5px; border-radius: 999px; font-size: 12px; letter-spacing: 0.08em; }
+.mu-enter { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border: 0; border-radius: 6px; background: #f2d21b; color: #111; font: 900 13px/1 var(--f-display, system-ui); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.18); pointer-events: auto; animation: muEnterPulse 1.6s ease-in-out infinite; }
+.mu-enter kbd { font: 900 12px/1 var(--f-display, system-ui); background: #111; color: #f2d21b; padding: 5px 8px; border-radius: 4px; letter-spacing: .08em; }
+.mu-enter:hover { filter: brightness(1.08); } .mu-enter:active { transform: translateY(1px); }
+@keyframes muEnterPulse { 0%, 100% { box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.18), 0 0 0 0 rgba(242,210,27,.55); } 50% { box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.18), 0 0 0 7px rgba(242,210,27,0); } }
+@media (prefers-reduced-motion: reduce) { .mu-enter { animation: none; } }
 .mu-rd { font-size: 12px; font-weight: 900; letter-spacing: 0.14em; background: #4fd17a; color: #0b0d10; padding: 3px 9px; border-radius: 4px; } .mu-rd.sel { background: #f2f2ee; }
 .mu-signs { position: absolute; bottom: 0; left: clamp(16px, 3vw, 40px); right: clamp(16px, 3vw, 40px); height: clamp(96px, 17vh, 150px); display: flex; gap: 18px; align-items: flex-end; }
 .mu-half.home .mu-signs { justify-content: flex-end; }
@@ -23567,6 +23572,14 @@ const Matchup = {
     else used = false;
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
   },
+  /* the yellow "select team" key under the team name: Enter for player 1, Shift for player 2 (two players) */
+  selBox(side, who, rd, P) {
+    if (rd || P) return '';
+    const two = this.two();
+    const by = who === 'p1' && !this.cursor ? 'p1' : who === 'p2' && two ? 'p2' : who === 'cpu' && this.cursor === side ? 'p1' : null;
+    if (!by) return '';
+    return `<button class="mu-enter ${by}" data-pick="${by}" aria-label="${by === 'p2' ? 'Player 2' : 'Player 1'}: select team"><kbd>${by === 'p2' ? 'SHIFT' : 'ENTER'}</kbd><span>Select team</span></button>`;
+  },
   head(who) {
     const col = typeof ringHex === 'function' ? ringHex({ p1: 'ringP1', p2: 'ringP2', cpu: 'ringCpu' }[who]) : { p1: '#e5322d', p2: '#2f7bf0', cpu: '#8a9099' }[who], lab = { p1: 'P1', p2: 'P2', cpu: 'CPU' }[who];
     return `<span class="mu-head ${who}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="5" fill="${col}"/><path d="M3 22c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill="${col}"/></svg><b>${lab}</b></span>`;
@@ -23590,7 +23603,7 @@ const Matchup = {
       <div class="mu-rat"><div><b>${def.rating}</b><span>OVR</span></div><div class="dim"><b>${U.off}</b><span>OFF</span></div><div><b>${U.def}</b><span>DEF</span></div></div>
       <div class="mu-helm ${ed ? 'player' : ''} ${sp ? 'spin' + (sp > 0 ? 'D' : 'U') : ''}">${img ? `<img src="${img}" alt="${esc(def.school)} ${ed ? 'uniform' : 'helmet'}">` : Emblem.svg(def, 220)}</div>
       <div class="mu-name"><div><b>${esc(def.abbr)}</b><em>${esc(def.mascot)}</em></div><div class="mu-arrows"><button data-turn="${side}" data-d="-1" aria-label="Previous team">▲</button><button data-turn="${side}" data-d="1" aria-label="Next team">▼</button></div></div>
-      <div class="mu-who">${this.head(who)}${rd ? '<span class="mu-rd">READY</span>' : ''}${who === 'cpu' && this.cursor === side ? '<span class="mu-rd sel">P1 SELECTING</span>' : ''}</div>
+      <div class="mu-who">${this.head(who)}${rd ? '<span class="mu-rd">READY</span>' : ''}${who === 'cpu' && this.cursor === side ? '<span class="mu-rd sel">P1 SELECTING</span>' : ''}${this.selBox(side, who, rd, P)}</div>
       ${sign}${panel}
     </section>`;
   },
@@ -23613,6 +23626,7 @@ const Matchup = {
     el.querySelector('#muSwap').onclick = () => this.swap();
     el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => this.setPlayers(+b.dataset.pl));
     el.querySelectorAll('[data-turn]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); this.turn(b.dataset.turn, +b.dataset.d); });
+    el.querySelectorAll('[data-pick]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); Sfx.click && Sfx.click(); const w = b.dataset.pick, i = w === 'p1' ? 0 : 1; if (this.panel[i]) this.panelPick(w); else this.openPanel(w); });
     el.querySelectorAll('.mu-half').forEach(h => h.onclick = (ev) => {
       if (ev.target.closest('.mu-panel') || ev.target.closest('[data-turn]')) return;
       const side = h.classList.contains('home') ? 'home' : 'away', who = this.sideWho(side);
