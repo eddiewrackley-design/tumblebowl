@@ -17964,6 +17964,7 @@ const GEAR_OPTS = {
   legSleeves: [['none', 'None'], ['one', 'One leg'], ['both', 'Both legs']],
   side: [['left', 'Left'], ['right', 'Right']],
   towelSpot: [['front', 'Front'], ['left', 'Left hip'], ['right', 'Right hip'], ['back', 'Back']],
+  towelStyle: [['regular', 'Regular'], ['streamer', 'Streamer']],   // a streamer: a long thin strip tucked in the waistband
   cap: [[false, 'Off'], [true, 'On']],
   capDecal: [['none', 'None'], ['logo', 'School logo']],
   wrist: [['none', 'None'], ['one', 'One'], ['both', 'Both']],
@@ -17991,7 +17992,7 @@ const Gear = {
       jersey: { color: away ? WHITE : def.jersey, numColor: away ? def.jersey : def.num, trim: away ? def.jersey : def.trim, sleeve: 'two', qbNumber: 12 },
       pants: { color: def.pants, stripe: 'single', stripeColor: away ? def.jersey : def.trim, length: 'short' },
       cleats: { style: 'speed', color: away ? WHITE : BLACK, accent: def.trim, finish: 'matte' },
-      acc: { mouth: 'none', mouthShape: 'pacifier', mouthColor: 0x8fd3f4, gloves: away ? def.jersey : WHITE, gloveOn: true, skimask: false, skimaskColor: away ? WHITE : BLACK, socks: 'solid', sockHeight: 'high', sockColor: away ? WHITE : def.sock, sockAccent: def.trim, sleeves: 'none', sleeveColor: BLACK, legSleeves: 'none', legSleeveColor: BLACK, wrist: 'none', wristColor: WHITE, elbow: 'none', warmer: false, towel: false, shirt: 'none', shirtColor: away ? WHITE : def.jersey, variety: true },
+      acc: { mouth: 'none', mouthShape: 'pacifier', mouthColor: 0x8fd3f4, gloves: away ? def.jersey : WHITE, gloveOn: true, skimask: false, skimaskColor: away ? WHITE : BLACK, socks: 'solid', sockHeight: 'high', sockColor: away ? WHITE : def.sock, sockAccent: def.trim, sleeves: 'none', sleeveColor: BLACK, legSleeves: 'none', legSleeveColor: BLACK, wrist: 'none', wristColor: WHITE, elbow: 'none', warmer: false, towel: false, towelStyle: 'regular', shirt: 'none', shirtColor: away ? WHITE : def.jersey, variety: true },
     };
     if (alt) {
       Object.assign(L.jersey, { color: alt.jersey, numColor: alt.num, trim: alt.trim });
@@ -19283,6 +19284,54 @@ const Gear = {
     P.needsUpdate = true;
     if ((++C.n & 3) === 0) G.computeVertexNormals();
   },
+  /* the streamer towel: a chain of points under gravity, pinned at the waistband (it rides with the body, so it
+     trails and swings when he moves), held its own length, and kept off the hips and thighs; the ribbon is laid
+     through the points, its width across the body */
+  streamerStep(v, jt, dt, up, fwd, left) {
+    const T = v.streamer, H = v.p.H, N = T.N, seg = T.len / N;
+    const sp0 = { front: [0.13, 0.07], left: [0.02, 0.17], right: [0.02, -0.17], back: [-0.135, -0.04] }[v.towelSpot] || [0.13, 0.07];
+    const nrm = this._sn || (this._sn = new V3()); nrm.set(0, 0, 0).addScaledVector(fwd, sp0[0]).addScaledVector(left, sp0[1]).normalize();
+    const A = (this._sa || (this._sa = new V3())).copy(jt[J.PEL]).addScaledVector(up, 0.035 * H).addScaledVector(fwd, sp0[0] * H).addScaledVector(left, sp0[1] * H);
+    if (!T.pts || T.pts[0].distanceToSquared(A) > 1 || !(dt > 0)) {
+      T.pts = []; T.prev = [];
+      for (let i = 0; i <= N; i++) { const q = A.clone().addScaledVector(up, -seg * i).addScaledVector(nrm, 0.01 * i); T.pts.push(q); T.prev.push(q.clone()); }
+    }
+    const h = Math.min(dt || 0, 1 / 30), P = T.pts, Q = T.prev;
+    // the legs: a capsule from the hips to between the knees, a little wider at the hips
+    const K = this._sk || (this._sk = new V3()); K.addVectors(jt[J.LK], jt[J.RK]).multiplyScalar(0.5);
+    const hip = jt[J.PEL], ax = this._sx || (this._sx = new V3()), tmp = this._st || (this._st = new V3());
+    ax.subVectors(K, hip); const al = ax.length() || 1; ax.divideScalar(al);
+    if (h > 0) for (let i = 1; i <= N; i++) {
+      const p = P[i], q = Q[i];
+      const vx = (p.x - q.x) * 0.985, vy = (p.y - q.y) * 0.985, vz = (p.z - q.z) * 0.985;
+      q.copy(p); p.x += vx; p.y += vy - 9.8 * h * h; p.z += vz;
+    }
+    P[0].copy(A);
+    for (let it = 0; it < 5; it++) {
+      for (let i = 0; i < N; i++) {
+        const a = P[i], b = P[i + 1]; tmp.subVectors(b, a); const d = tmp.length() || 1e-6, f = (d - seg) / d;
+        if (i === 0) b.addScaledVector(tmp, -f); else { a.addScaledVector(tmp, f * 0.5); b.addScaledVector(tmp, -f * 0.5); }
+      }
+      for (let i = 1; i <= N; i++) {   // off the body
+        const p = P[i]; tmp.subVectors(p, hip); const t = clamp(tmp.dot(ax), 0, al);
+        const c = tmp.addScaledVector(ax, -t); const r = 0.125 * H * (1 - 0.25 * t / al) + 0.004, d = c.length();
+        if (d < r) { if (d > 1e-4) p.addScaledVector(c, (r - d) / d); else p.addScaledVector(nrm, r); }
+      }
+      P[0].copy(A);
+    }
+    // the ribbon
+    const m = T.m, G = m.geometry || m.userData.geo, pos = G.attributes.position, a = pos.array;
+    m.position.copy(A); m.quaternion.set(0, 0, 0, 1); m.scale.set(1, 1, 1);
+    const side = this._sw || (this._sw = new V3());
+    for (let i = 0; i <= N; i++) {
+      const t0 = P[Math.max(0, i - 1)], t1 = P[Math.min(N, i + 1)]; tmp.subVectors(t1, t0).normalize();
+      side.crossVectors(tmp, nrm); if (side.lengthSq() < 1e-6) side.copy(left); side.normalize().multiplyScalar(T.w * 0.5);
+      const x = P[i].x - A.x, y = P[i].y - A.y, z = P[i].z - A.z, o = i * 6;
+      a[o] = x - side.x; a[o + 1] = y - side.y; a[o + 2] = z - side.z; a[o + 3] = x + side.x; a[o + 4] = y + side.y; a[o + 5] = z + side.z;
+    }
+    pos.needsUpdate = true;
+    if ((T.n++ & 1) === 0) G.computeVertexNormals();
+  },
   limbGeo(kind, t0, t1) {
     return this.geo(`limb|${kind}|${t0}|${t1}`, () => {
       const N = 14, pts = [], r0 = this.profR(kind, t0), r1 = this.profR(kind, t1);
@@ -19621,7 +19670,17 @@ const Gear = {
     v.whistle = outfit === 'coach' ? add(G.box, this.mat(0xc9ced4, 'metallic'), { s: [0.03 * H, 0.018 * H, 0.05 * H], detail: true }) : null;
     v.cord = outfit === 'coach' ? [-1, 1].map(sd => { const m = add(G.box, this.mat(C.trim != null ? C.trim : 0x15171a, 'cloth'), { s: [0.006 * H, 0.17 * H, 0.006 * H], detail: true }); m.userData.sd = sd; return m; }) : null;
     v.clip = outfit === 'coach' && !C.ref ? [add(G.box, this.mat(0x7a5a3a, 'cloth'), { s: [0.17 * H, 0.012 * H, 0.23 * H] }), add(G.box, this.mat(0xf2f2ee, 'cloth'), { s: [0.15 * H, 0.013 * H, 0.19 * H], detail: true })] : null;
-    v.towel = g.acc.towel ? add(G.box, this.mat(g.acc.towelColor != null ? g.acc.towelColor : WHITE, 'cloth'), { s: [0.075 * H, 0.2 * H, 0.008], detail: true }) : null;
+    // a streamer towel: a long thin strip, simulated as a rope (Gear.streamerStep) and drawn as a bending ribbon
+    v.streamer = null;
+    if (g.acc.towel && g.acc.towelStyle === 'streamer') {
+      const N = 9, geo = new THREE.BufferGeometry(), idx = [], uv = [];
+      for (let i = 0; i <= N; i++) { uv.push(0, 1 - i / N, 1, 1 - i / N); if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 6), 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+      geo.boundingSphere = new THREE.Sphere(new V3(), 2);
+      const m = add(geo, this.clothMat(g.acc.towelColor != null ? g.acc.towelColor : WHITE), {});
+      v.streamer = { m, N, len: 0.36 * H, w: 0.06 * H, pts: null, prev: null, n: 0 };
+    }
+    v.towel = g.acc.towel && g.acc.towelStyle !== 'streamer' ? add(G.box, this.mat(g.acc.towelColor != null ? g.acc.towelColor : WHITE, 'cloth'), { s: [0.075 * H, 0.2 * H, 0.008], detail: true }) : null;
     // helmet: everything inside is in head units, scaled by head size
     const hs = 0.145 * H, hg = v.helmet = new THREE.Group();
     hg.scale.setScalar(hs);
@@ -19845,6 +19904,7 @@ const Gear = {
       m4.makeBasis(x, n, fa);
       for (const [i, o] of [[0, 0], [1, 0.008]]) { const c = v.clip[i]; c.quaternion.setFromRotationMatrix(m4); c.position.copy(hand).addScaledVector(n, 0.03 * H + o * H).addScaledVector(fa, -0.02 * H); }
     }
+    if (v.streamer) this.streamerStep(v, jt, dt, up, fwd, left);
     if (v.towel) {
       const sp = v.p.speed || 0;
       v.towel.quaternion.copy(q); v.towel.rotateX(Math.min(0.9, sp * 0.06)); v.towel.rotateZ(Math.sin(Gfx.clock * 9 + v.p.id) * 0.08 * Math.min(1, sp / 4));
@@ -22246,7 +22306,7 @@ const Custom = {
       + tiles('Socks', 'socks', 'acc.socks') + tiles('Sock height', 'sockHeight', 'acc.sockHeight') + sw('Sock color', 'acc.sockColor') + sw('Sock accent', 'acc.sockAccent')
       + tiles('Undershirt', 'shirt', 'acc.shirt') + (VL.acc.shirt && VL.acc.shirt !== 'none' ? sw('Undershirt color', 'acc.shirtColor') : '')
       + tiles('Arm sleeves', 'sleeves', 'acc.sleeves') + (VL.acc.sleeves === 'one' ? tiles('Arm sleeve side', 'side', 'acc.sleeveSide') : '') + sw('Sleeve color', 'acc.sleeveColor') + tiles('Leg sleeves', 'legSleeves', 'acc.legSleeves') + (VL.acc.legSleeves === 'one' ? tiles('Leg sleeve side', 'side', 'acc.legSleeveSide') : '') + (VL.acc.legSleeves !== 'none' ? sw('Leg sleeve color', 'acc.legSleeveColor') : '') + tiles('Wristbands', 'wrist', 'acc.wrist') + sw('Wristband color', 'acc.wristColor')
-      + tiles('Elbows', 'elbow', 'acc.elbow') + (VL.acc.elbow === 'pads' ? sw('Elbow pad color', 'acc.elbowColor') : '') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '') + (who ? '' : tiles('Teammates mix their gear', 'onoff', 'acc.variety'));
+      + tiles('Elbows', 'elbow', 'acc.elbow') + (VL.acc.elbow === 'pads' ? sw('Elbow pad color', 'acc.elbowColor') : '') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel style', 'towelStyle', 'acc.towelStyle') + tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '') + (who ? '' : tiles('Teammates mix their gear', 'onoff', 'acc.variety'));
     const saved = e.slots[e.active], dirty = !saved || JSON.stringify(Loadouts.sanitize(d, saved)) !== JSON.stringify(L);
     const state = !saved ? 'Not saved yet' : dirty ? 'Unsaved changes' : 'Saved';
     ov.innerHTML = `<div class="locker${this.hideUI ? ' hide-ui' : ''}">
@@ -22301,7 +22361,7 @@ const Custom = {
     if (this.cat === 'helmet') body = '<p class="lk-note">Pick your shell: each comes with its own facemask. Shell color, stripes and decals are your school\'s.</p>' + tiles('Helmet', 'model', 'helmet.model') + tiles('Visor', 'visor', 'helmet.visor') + sw('Bumpers', 'helmet.bumper') + tiles('Guardian cap', 'cap', 'helmet.cap') + (VL.helmet.cap ? sw('Cap color', 'helmet.capColor') + (VL.helmet.capArt ? tiles('Cap logo', 'capDecal', 'helmet.capDecal') : '') : '') + tiles('Mouthpiece', 'mouth', 'acc.mouth') + (VL.acc.mouth !== 'none' ? tiles('Mouthpiece style', 'mouthShape', 'acc.mouthShape') + sw('Mouthpiece color', 'acc.mouthColor') : '') + tiles('Eye black', 'onoff', 'acc.eyeBlack') + tiles('Ski mask', 'onoff', 'acc.skimask') + (VL.acc.skimask ? sw('Ski mask color', 'acc.skimaskColor') : '');
     else if (this.cat === 'uniform') body = tiles('Shoulder pads', 'pads', 'acc.pads') + tiles('Jersey fit', 'fit', 'acc.fit') + tiles('Sleeve style', 'sleeve', 'jersey.sleeve') + tiles('Pants length', 'pantsLen', 'pants.length') + tiles('Socks', 'socks', 'acc.socks') + tiles('Sock height', 'sockHeight', 'acc.sockHeight') + sw('Sock color', 'acc.sockColor') + sw('Sock accent', 'acc.sockAccent');
     else if (this.cat === 'cleats') body = tiles('Style', 'cleat', 'cleats.style') + tiles('Finish', 'cleatFinish', 'cleats.finish') + sw('Cleat color', 'cleats.color') + sw('Accent', 'cleats.accent');
-    else body = tiles('Gloves', 'onoff', 'acc.gloveOn') + (VL.acc.gloveOn !== false ? sw('Glove color', 'acc.gloves') : '') + tiles('Undershirt', 'shirt', 'acc.shirt') + (VL.acc.shirt && VL.acc.shirt !== 'none' ? sw('Undershirt color', 'acc.shirtColor') : '') + tiles('Arm sleeves', 'sleeves', 'acc.sleeves') + (VL.acc.sleeves === 'one' ? tiles('Arm sleeve side', 'side', 'acc.sleeveSide') : '') + (VL.acc.sleeves !== 'none' ? sw('Sleeve color', 'acc.sleeveColor') : '') + tiles('Leg sleeves', 'legSleeves', 'acc.legSleeves') + (VL.acc.legSleeves === 'one' ? tiles('Leg sleeve side', 'side', 'acc.legSleeveSide') : '') + (VL.acc.legSleeves !== 'none' ? sw('Leg sleeve color', 'acc.legSleeveColor') : '') + tiles('Wristbands', 'wrist', 'acc.wrist') + (VL.acc.wrist !== 'none' ? sw('Wristband color', 'acc.wristColor') : '') + tiles('Elbow pads', 'elbow', 'acc.elbow') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '')
+    else body = tiles('Gloves', 'onoff', 'acc.gloveOn') + (VL.acc.gloveOn !== false ? sw('Glove color', 'acc.gloves') : '') + tiles('Undershirt', 'shirt', 'acc.shirt') + (VL.acc.shirt && VL.acc.shirt !== 'none' ? sw('Undershirt color', 'acc.shirtColor') : '') + tiles('Arm sleeves', 'sleeves', 'acc.sleeves') + (VL.acc.sleeves === 'one' ? tiles('Arm sleeve side', 'side', 'acc.sleeveSide') : '') + (VL.acc.sleeves !== 'none' ? sw('Sleeve color', 'acc.sleeveColor') : '') + tiles('Leg sleeves', 'legSleeves', 'acc.legSleeves') + (VL.acc.legSleeves === 'one' ? tiles('Leg sleeve side', 'side', 'acc.legSleeveSide') : '') + (VL.acc.legSleeves !== 'none' ? sw('Leg sleeve color', 'acc.legSleeveColor') : '') + tiles('Wristbands', 'wrist', 'acc.wrist') + (VL.acc.wrist !== 'none' ? sw('Wristband color', 'acc.wristColor') : '') + tiles('Elbow pads', 'elbow', 'acc.elbow') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel style', 'towelStyle', 'acc.towelStyle') + tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '')
       + (P.pos === 'QB' ? '<p class="lk-note">Quarterback tip: a wristband carries your play card.</p>' : P.pos === 'WR' || P.pos === 'CB' ? '<p class="lk-note">Skill-position tip: receivers and corners usually wear sticky gloves and a towel.</p>' : '');
     ov.innerHTML = `<div class="locker${this.hideUI ? ' hide-ui' : ''}">
       <header class="lk-top"><div><div class="lk-eye">Road to the League · your equipment</div><h2>${Road.fullName()} · #${P.num}</h2></div></header>
@@ -28490,7 +28550,7 @@ const Road = {
   },
   blankGear() {
     return { helmet: { visor: 'none', mask: '2bar', bumper: WHITE }, cleats: { style: 'speed', color: BLACK, accent: WHITE, finish: 'matte' },
-      acc: { mouth: 'hang', mouthShape: 'pacifier', mouthColor: 0x8fd3f4, gloves: WHITE, gloveOn: !(this.data && this.data.p && this.data.p.pos === 'QB'), skimask: false, skimaskColor: BLACK, socks: 'solid', sockHeight: 'high', sockColor: WHITE, sockAccent: BLACK, sleeves: 'none', sleeveColor: BLACK, legSleeves: 'none', legSleeveColor: BLACK, wrist: 'none', wristColor: WHITE, elbow: 'none', warmer: false, towel: false, shirt: 'none', shirtColor: WHITE, eyeBlack: false, pads: 'standard', fit: 'standard' },
+      acc: { mouth: 'hang', mouthShape: 'pacifier', mouthColor: 0x8fd3f4, gloves: WHITE, gloveOn: !(this.data && this.data.p && this.data.p.pos === 'QB'), skimask: false, skimaskColor: BLACK, socks: 'solid', sockHeight: 'high', sockColor: WHITE, sockAccent: BLACK, sleeves: 'none', sleeveColor: BLACK, legSleeves: 'none', legSleeveColor: BLACK, wrist: 'none', wristColor: WHITE, elbow: 'none', warmer: false, towel: false, towelStyle: 'regular', shirt: 'none', shirtColor: WHITE, eyeBlack: false, pads: 'standard', fit: 'standard' },
       pants: { length: 'short' }, jersey: { sleeve: 'two' }, brand: 'Ridgeline' };
   },
   /* the player's starting attributes: a position template shaped by his size, plus a hidden ceiling */
