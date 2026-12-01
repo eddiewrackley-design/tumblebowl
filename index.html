@@ -18092,14 +18092,33 @@ const Gear = {
     };
     m.customProgramCacheKey = () => 'fab' + kind;
   },
+  /* the shield's sheen, mapped across it (u: side to side, v: bottom to top): a darker tint band along the top edge,
+     a silvery sweep where it turns toward the side, and a bright rim at the edges where the polycarbonate is thick */
+  visorSheen() {
+    if (this._visorSheen) return this._visorSheen;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, 256, 128);
+    const band = (u, w, a) => { const g = x.createLinearGradient((u - w) * 256, 0, (u + w) * 256, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect((u - w) * 256, 0, w * 512, 128); };
+    for (const u of [0.24, 0.76]) band(u, 0.12, 0.55);        // the silver sweep on each side of the face
+    for (const u of [0.38, 0.62]) band(u, 0.035, 0.35);       // a thinner reflection nearer the middle
+    for (const u of [0.035, 0.965]) band(u, 0.03, 0.9);       // the bright rim at each edge
+    const v = x.createLinearGradient(0, 0, 0, 128); v.addColorStop(0, 'rgba(0,0,0,0.85)'); v.addColorStop(0.22, 'rgba(0,0,0,0.35)'); v.addColorStop(0.6, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.25)');
+    x.fillStyle = v; x.fillRect(0, 0, 256, 128);
+    x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(0, 124, 256, 4);   // the lower edge catches light
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return (this._visorSheen = t);
+  },
   visorMat(kind) {
     const key = 'visor|' + kind;
     let m = this.mats.get(key);
     if (m) return m;
-    const cfg = { clear: [0xdfe9f2, 0.3, 0.03, 0.2], smoke: [0x1a1714, 0.86, 0.04, 0.3], mirror: [0xffa94d, 0.95, 0.06, 1] }[kind] || [0x1a1714, 0.86, 0.04, 0.3];
+    const cfg = { clear: [0xdfe9f2, 0.3, 0.03, 0.2], smoke: [0x0d0e11, 0.93, 0.05, 0.3], mirror: [0xffa94d, 0.95, 0.06, 1] }[kind] || [0x0d0e11, 0.93, 0.05, 0.3];
     m = kind === 'mirror'
       ? new THREE.MeshMatcapMaterial({ color: new THREE.Color(cfg[0]).convertSRGBToLinear(), matcap: this.matcap, transparent: true, opacity: cfg[1], side: THREE.DoubleSide, depthWrite: false })
-      : new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg[0]).convertSRGBToLinear(), transparent: true, opacity: cfg[1], roughness: cfg[2], metalness: kind === 'smoke' ? 0.55 : 0, envMap: this.envTex || null, envMapIntensity: kind === 'smoke' ? 1.4 : 0.6, side: THREE.DoubleSide, depthWrite: false });   // the dark one is glossy: the stadium shows in it
+      : new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg[0]).convertSRGBToLinear(), transparent: true, opacity: cfg[1], roughness: cfg[2], metalness: kind === 'smoke' ? 0.55 : 0, envMap: this.envTex || null, envMapIntensity: kind === 'smoke' ? 1.6 : 0.6, side: THREE.DoubleSide, depthWrite: false,
+          // the lens sheen (silver sweep, bright rims, a darker band along the top) so it reads as a shield even without reflections
+          emissive: new THREE.Color(kind === 'smoke' ? 0xcfd8e6 : 0xffffff), emissiveMap: this.visorSheen(), emissiveIntensity: kind === 'smoke' ? 0.42 : 0.15 });   // the dark one is glossy: the stadium shows in it
+    if (kind === 'smoke') m.metalness = 0.8;
     this.mats.set(key, m);
     return m;
   },
@@ -18728,7 +18747,13 @@ const Gear = {
     if (model !== 'speedflex' && this.glbReady(model) && this.glbGeo('visor', model)) return this.glbGeo('visor', model);
     if (model === 'vanguard' && this.glbReady(model)) model = 'speedflex';
     // the scanned SpeedFlex has a deeper face opening: its shield sits lower and further forward, behind the top bar
-    if (model === 'speedflex' && this.glbReady()) return this.geo('visor|sf3', () => { const g = new THREE.CylinderGeometry(0.98, 1.02, 0.72, 28, 1, true, -0.78, 1.56); g.translate(0, -0.33, 0.1); return g; });   // a full shield: from under the brow down past the eyes to the nose, filling the opening
+    // a real eye shield is a lens: it wraps hard around the face and bows gently top to bottom, so it's cut from a
+    // sphere (a little flattened vertically), not a straight-sided cylinder; its edges follow the face opening
+    if (model === 'speedflex' && this.glbReady()) return this.geo('visor|sf4', () => {
+      const g = new THREE.SphereGeometry(1.0, 36, 12, Math.PI / 2 - 0.8, 1.6, 1.2, 0.74);
+      g.scale(1, 1, 1.03); g.translate(0, -0.33, 0.08);
+      return g;
+    });   // a full shield: from under the brow down past the eyes to the nose, filling the opening
     return this.geo('visor2', () => { const g = new THREE.CylinderGeometry(1.05, 1.07, 0.55, 22, 1, true, -0.85, 1.7); g.translate(0, -0.12, 0.02); return g; });
   },
   craniumGeo() { return this.geo('cranium', () => this.merge([[new THREE.SphereGeometry(1, 16, 12), this.M(0, 0.1, -0.06, 0, 0, 0, 0.84, 0.92, 0.96)], [new THREE.SphereGeometry(1, 8, 6), this.M(0.8, -0.12, -0.08, 0, 0, 0, 0.1, 0.2, 0.14)], [new THREE.SphereGeometry(1, 8, 6), this.M(-0.8, -0.12, -0.08, 0, 0, 0, 0.1, 0.2, 0.14)]])); },
@@ -23322,16 +23347,7 @@ const HelmetArt = {
       sc.add(hg); hg.position.set(0, 0, 0); hg.quaternion.identity(); hg.scale.setScalar(1); hg.updateMatrixWorld(true);
       // studio reflections: a soft sky with two softboxes, so the shell and the tinted visor catch light
       sc.environment = this.env(R);
-      if (!this.visorArtMat) {
-        // a glossy streak across the tinted shield: two diagonal bands of light, brightest at the top edge
-        const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
-        x.fillStyle = '#000'; x.fillRect(0, 0, 256, 128);
-        const band = (x0, w, a) => { const g = x.createLinearGradient(x0 - w, 0, x0 + w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.transform(1, 0, -0.55, 1, 40, 0); x.fillStyle = g; x.fillRect(x0 - w, 0, w * 2, 128); x.restore(); };
-        band(96, 26, 0.85); band(150, 9, 0.6);
-        const top = x.createLinearGradient(0, 0, 0, 128); top.addColorStop(0, 'rgba(0,0,0,0)'); top.addColorStop(1, 'rgba(0,0,0,0.65)'); x.fillStyle = top; x.fillRect(0, 0, 256, 128);
-        const t = new THREE.CanvasTexture(c);
-        this.visorArtMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x101216).convertSRGBToLinear(), metalness: 0.9, roughness: 0.06, transparent: true, opacity: 0.95, side: THREE.DoubleSide, envMapIntensity: 2.4, emissive: new THREE.Color(0xdfe8ff), emissiveMap: t, emissiveIntensity: 0.95 });
-      }
+      if (!this.visorArtMat) this.visorArtMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x0b0c0f).convertSRGBToLinear(), metalness: 0.9, roughness: 0.05, transparent: true, opacity: 0.95, side: THREE.DoubleSide, envMapIntensity: 2.4, emissive: new THREE.Color(0xdfe8ff), emissiveMap: Gear.visorSheen(), emissiveIntensity: 0.85 });
       const vm = this.visorArtMat;
       const smoke = Gear.visorMat('smoke');
       hg.traverse(o => { if (o.isMesh && o.material === smoke) o.material = vm; });
