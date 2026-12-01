@@ -3,7 +3,7 @@
 <title>Tumble Bowl</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&family=Permanent+Marker&display=swap">
 <style>
 /* Layout: full-bleed 3D field with a broadcast score bug on top and
    chalkboard-style overlays for menus and play calls. One dark look by design. */
@@ -1545,6 +1545,48 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 #ovCall .call-ctl { position: absolute; top: 14px; right: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 10px; }
 #ovCall .call-ctl kbd { font-size: 11px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.85; }
 #ovCall .sugg-note { margin: 0 0 10px; font-size: 13px; opacity: 0.8; grid-column: 1 / -1; }
+/* ---- the play-call screen as a coach's playbook: a leather binder, rings, ruled paper, index tabs, plays taped in ---- */
+#ovCall .sheet { --ink: #1c1e24; --red: #c0221b; --paper: #f5efdf; position: relative; color: var(--ink); border: 0; border-radius: 10px 14px 14px 10px; padding: 26px 30px 26px 74px;
+  background:
+    linear-gradient(90deg, transparent 54px, rgba(192,34,27,.45) 54px, rgba(192,34,27,.45) 56px, transparent 56px),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(60,110,190,.16) 27px 28px),
+    radial-gradient(120% 90% at 80% 0%, #fbf7ec, #efe6cf 70%, #e6d9b8);
+  box-shadow: 0 0 0 12px #3a2416, 0 0 0 13px #1d1009, inset 0 0 40px rgba(120,90,40,.25), 0 34px 80px rgba(0,0,0,.6); }
+#ovCall .sheet::before { content: ""; position: absolute; inset: -8px; border: 2px dashed rgba(230,200,150,.45); border-radius: 14px 18px 18px 14px; pointer-events: none; }
+#ovCall .sheet::after { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 30px; pointer-events: none;
+  background: radial-gradient(circle at 15px 12%, #2a1a10 0 7px, #b9bec4 7px 10px, transparent 10.5px), radial-gradient(circle at 15px 50%, #2a1a10 0 7px, #b9bec4 7px 10px, transparent 10.5px), radial-gradient(circle at 15px 88%, #2a1a10 0 7px, #b9bec4 7px 10px, transparent 10.5px); }
+#ovCall .sheet h2 { font: 400 clamp(28px, 3.2vw, 40px)/1 "Permanent Marker", "Patrick Hand", cursive; color: var(--ink); letter-spacing: .01em; margin: 4px 0 2px; transform: rotate(-1deg); transform-origin: left; }
+#ovCall .sheet h2::after { content: ""; display: block; width: 190px; height: 6px; margin-top: 4px; background: var(--red); border-radius: 3px 8px 4px 6px; transform: rotate(-.6deg); opacity: .85; }
+#ovCall .sheet .sub { font: 400 18px/1.2 "Patrick Hand", cursive; color: #3c3f47; margin: 6px 0 4px; }
+#ovCall .ptabs { gap: 4px; margin: 10px 0 14px; align-items: flex-end; border-bottom: 2px solid rgba(28,30,36,.25); }
+#ovCall .ptab { position: relative; border: 0; border-radius: 8px 8px 0 0; padding: 7px 16px 6px; color: #1c1e24; font: 400 17px/1 "Permanent Marker", cursive; letter-spacing: .02em; background: var(--tab, #f2d21b); box-shadow: inset 0 -6px 8px rgba(0,0,0,.12), 0 -1px 0 rgba(0,0,0,.15); transform: translateY(3px); filter: saturate(.8); }
+#ovCall .ptab:nth-of-type(5n+1) { --tab: #f6d35a; } #ovCall .ptab:nth-of-type(5n+2) { --tab: #8fc7f0; } #ovCall .ptab:nth-of-type(5n+3) { --tab: #f29a8a; } #ovCall .ptab:nth-of-type(5n+4) { --tab: #9fd79b; } #ovCall .ptab:nth-of-type(5n) { --tab: #c9a7ec; }
+#ovCall .ptab small { font: 700 11px/1 "Patrick Hand", cursive; color: rgba(0,0,0,.55); margin-left: 4px; }
+#ovCall .ptab.on { transform: translateY(0); padding-top: 10px; filter: none; box-shadow: 0 -3px 8px rgba(0,0,0,.18); z-index: 1; }
+#ovCall .ptab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 4px; background: var(--tab); }
+#ovCall .phint { font: 400 15px/1 "Patrick Hand", cursive; color: #5a5d66; margin-left: 8px; padding-bottom: 6px; }
+#ovCall .sugg-note { font: 400 17px/1.2 "Patrick Hand", cursive; color: #3c3f47; opacity: 1; }
+#ovCall .cards { gap: 18px 16px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); padding: 4px 2px 6px; }
+#ovCall .card { position: relative; background: #fffdf6; color: var(--ink); border: 1px solid rgba(0,0,0,.12); border-radius: 2px; padding: 12px 10px 10px; gap: 5px; box-shadow: 0 2px 0 rgba(0,0,0,.05), 0 8px 14px rgba(60,40,10,.22); transform: rotate(-.7deg); transition: transform .12s ease, box-shadow .12s ease; }
+#ovCall .card:nth-child(even) { transform: rotate(.8deg); } #ovCall .card:nth-child(3n) { transform: rotate(-.2deg); }
+#ovCall .card::before { content: ""; position: absolute; top: -9px; left: 50%; width: 64px; height: 18px; transform: translateX(-50%) rotate(-3deg); background: rgba(236,228,200,.75); border: 1px solid rgba(180,165,120,.35); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+#ovCall .card:hover, #ovCall .card.sel { transform: rotate(0) translateY(-4px) scale(1.03); background: #fffdf6; border-color: rgba(0,0,0,.2); box-shadow: 0 16px 24px rgba(60,40,10,.32); z-index: 2; }
+#ovCall .card.sel .n, #ovCall .card:hover .n { background: linear-gradient(180deg, transparent 45%, rgba(255,230,0,.75) 45%, rgba(255,230,0,.75) 88%, transparent 88%); }
+#ovCall .card.cur { outline: 3px solid var(--red); outline-offset: 2px; }
+#ovCall .card .k { position: absolute; top: 6px; left: 8px; font: 400 15px/1 "Permanent Marker", cursive; color: var(--red); width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid var(--red); border-radius: 50%; transform: rotate(-8deg); background: #fffdf6; z-index: 1; }
+#ovCall .card canvas { background: transparent; border-radius: 0; border: 1px solid rgba(0,0,0,.08); }
+#ovCall .card .n { font: 400 20px/1.05 "Permanent Marker", cursive; color: var(--ink); letter-spacing: .01em; padding: 0 2px; align-self: flex-start; }
+#ovCall .card .d { font: 400 15px/1.15 "Patrick Hand", cursive; color: #4a4d55; }
+#ovCall .card.sugg { border-color: rgba(0,0,0,.12); box-shadow: 0 8px 14px rgba(60,40,10,.22); }
+#ovCall .card.sugg .d { color: #8a1a14; font-weight: 400; }
+#ovCall .sbadge { top: 8px; right: 6px; background: transparent; color: var(--red); border: 2.5px solid var(--red); border-radius: 4px; padding: 3px 6px 2px; font: 400 12px/1 "Permanent Marker", cursive; letter-spacing: .06em; transform: rotate(6deg); opacity: .88; mix-blend-mode: multiply; box-shadow: inset 0 0 0 1px rgba(192,34,27,.3); }
+#ovCall .call-ctl { background: #fff59a; color: #1c1e24; border: 0; border-radius: 2px; font: 400 16px/1 "Patrick Hand", cursive; transform: rotate(2deg); box-shadow: 0 6px 12px rgba(0,0,0,.2); padding: 8px 12px; }
+#ovCall .call-ctl kbd { border-color: rgba(0,0,0,.4); color: #1c1e24; background: rgba(255,255,255,.5); font: 700 12px/1 'Barlow Semi Condensed', Arial, sans-serif; padding: 2px 5px; }
+#ovCall .call-edit { color: #3c3f47; font: 400 17px/1.2 "Patrick Hand", cursive; } #ovCall .call-edit b { color: var(--ink); }
+#ovCall .call-edit .ghost { color: var(--ink); border-color: rgba(0,0,0,.3); }
+@media (max-width: 700px) { #ovCall .sheet { padding: 18px 14px 18px 46px; } #ovCall .sheet::after { left: 6px; } #ovCall .sheet { background-size: auto; } }
+@media (prefers-reduced-motion: reduce) { #ovCall .card { transition: none; } }
+
 /* ---------- loading screen (before every game): the matchup, your controls, a tip, Space to skip ---------- */
 #tbLoad { position: fixed; inset: 0; z-index: 120; display: grid; grid-template-rows: auto 1fr auto; color: #eef1ea; font-family: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif; background: #07090c; overflow: hidden; }
 #tbLoad .ld-bg { position: absolute; inset: 0; background: center / cover no-repeat; filter: saturate(0.85) brightness(0.42) blur(2px); transform: scale(1.06); animation: ldPan 22s linear forwards; }
@@ -37989,18 +38031,22 @@ const UI = {
 const Diagram = {
   draw(c, id, side) {
     const g = c.getContext('2d'), W = c.width, H = c.height;
-    g.fillStyle = '#2f6b2a'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fffdf6'; g.fillRect(0, 0, W, H);   // a page of the playbook: ink on paper
+    g.strokeStyle = 'rgba(70,120,200,0.12)'; g.lineWidth = 1; for (let x = 0; x < W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
     const losY = H * 0.72;
     const X = (lat) => W / 2 + lat * (W / 46), Y = (dn) => losY - dn * (H / 34);
-    g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 1;
-    for (let d = -5; d <= 25; d += 5) { g.beginPath(); g.moveTo(0, Y(d)); g.lineTo(W, Y(d)); g.stroke(); }
-    g.strokeStyle = '#2f7ff0'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, losY); g.lineTo(W, losY); g.stroke();
+    g.strokeStyle = 'rgba(28,30,36,0.16)'; g.lineWidth = 1; g.setLineDash([6, 5]);
+    for (let d = -5; d <= 25; d += 5) { g.beginPath(); g.moveTo(0, Y(d)); g.lineTo(W, Y(d)); g.stroke(); } g.setLineDash([]);
+    g.strokeStyle = '#2a5fb8'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(4, losY + 0.5); g.quadraticCurveTo(W / 2, losY - 1.2, W - 4, losY + 0.8); g.stroke();
     const one = typeof PARK_ROUTES !== 'undefined' ? PARK_ROUTES.find(p => p.id === id) : null;   // a 1v1 route card: just the QB and the receiver
     const call = one ? { ...one, routes: { X: one.routes.X } } : PLAYBOOK.find(p => p.id === id);
     const formation = FORMS[(call && call.form) || 'gun'];
-    const O = (x, y, col) => { g.fillStyle = col || '#eef1ea'; g.beginPath(); g.arc(x, y, 5.5, 0, 6.283); g.fill(); };
-    const arrow = (pts, col, dash) => {
-      g.strokeStyle = col; g.lineWidth = 2.4; g.setLineDash(dash ? [5, 4] : []); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.setLineDash([]);
+    const INK = { '#f2d21b': '#1c1e24', '#eef1ea': '#1c1e24', 'rgba(238,241,234,0.35)': 'rgba(28,30,36,0.3)', 'rgba(238,241,234,0.5)': 'rgba(28,30,36,0.45)', '#ff9c4a': '#c0221b', '#ff6a5f': '#c0221b', '#e5322d': '#c0221b', 'rgba(229,50,45,0.85)': 'rgba(192,34,27,0.85)', '#62d3ff': '#2a5fb8', 'rgba(98,211,255,0.8)': 'rgba(42,95,184,0.8)', 'rgba(98,211,255,0.9)': 'rgba(42,95,184,0.9)', 'rgba(242,210,27,0.6)': 'rgba(28,30,36,0.6)', 'rgba(98,211,255,0.25)': 'rgba(70,140,255,0.2)', 'rgba(242,210,27,0.22)': 'rgba(255,214,0,0.38)' };
+    const ink = (c) => INK[c] || c;
+    // players drawn like a coach draws them: O's in marker (the QB filled in)
+    const O = (x, y, col) => { const c = ink(col || '#eef1ea'); g.fillStyle = col === '#f2d21b' ? c : '#fffdf6'; g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5, 0, 6.283); g.fill(); g.stroke(); };
+    const arrow = (pts, col0, dash) => {
+      const col = ink(col0); g.strokeStyle = col; g.lineWidth = 2.2; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash(dash ? [5, 4] : []); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.setLineDash([]);
       const [a, b] = [pts[pts.length - 2], pts[pts.length - 1]]; const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
       g.fillStyle = col; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[0] - 8 * Math.cos(ang - 0.45), b[1] - 8 * Math.sin(ang - 0.45)); g.lineTo(b[0] - 8 * Math.cos(ang + 0.45), b[1] - 8 * Math.sin(ang + 0.45)); g.fill();
     };
@@ -38022,7 +38068,7 @@ const Diagram = {
           for (let i = 1; i < wp.length; i++) { const [d0, o0] = wp[i - 1]; let [d1, o1] = wp[i]; const L = Math.hypot(d1 - d0, o1 - o0), cap = i === wp.length - 1 ? 7 : 30; if (L > cap) { d1 = d0 + (d1 - d0) * cap / L; o1 = o0 + (o1 - o0) * cap / L; wp[i] = [d1, o1]; } }
           const pts = [[x, y], ...wp.map(([dn, o]) => [X(lat + out * o), Y(Math.min(dn, 24))])];
           arrow(pts, '#f2d21b');
-        } else if (r === 'block' && call.type === 'run') { g.strokeStyle = '#eef1ea'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 10); g.moveTo(x - 5, y - 10); g.lineTo(x + 5, y - 10); g.stroke(); }
+        } else if (r === 'block' && call.type === 'run') { g.strokeStyle = '#1c1e24'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 10); g.moveTo(x - 5, y - 10); g.lineTo(x + 5, y - 10); g.stroke(); }
         O(x, y, s === 'QB' ? '#f2d21b' : '#eef1ea');
       }
       if (call.type === 'run') { const [bk] = formation.RB; arrow([[X(0), Y(-bk)], [X(call.lane * 0.3), Y(-2.6)], [X(call.lane), Y(1)], [X(call.lane * 1.1), Y(8)]], '#ff9c4a'); }
@@ -38056,7 +38102,7 @@ const Diagram = {
     if (id === 'cbblitz') { pos.LCB = [3, -15]; pos.FS = [11, -12]; }
     if (id === 'goalline') Object.assign(pos, { WLB: [2.5, -4], MLB: [3, 0], SLB: [2.5, 4.5], SS: [4, -8], FS: [5, -2.5], LCB: [1.5, -18], RCB: [1.5, 18] });
     for (const s of ['X', 'Z', 'SL', 'TE', 'C', 'LG', 'RG', 'LT', 'RT', 'QB', 'RB']) { const [bk, lat] = FORMS.gun[s]; O(X(lat), Y(-bk), 'rgba(238,241,234,0.35)'); }
-    const zone = (dn, lat, r, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(X(lat), Y(dn), r * W / 46, r * 0.75 * H / 34, 0, 0, 6.283); g.fill(); };
+    const zone = (dn, lat, r, col) => { g.fillStyle = ink(col); g.beginPath(); g.ellipse(X(lat), Y(dn), r * W / 46, r * 0.75 * H / 34, 0, 0, 6.283); g.fill(); };
     if (id === 'c3') { zone(16, -15, 7, 'rgba(98,211,255,0.25)'); zone(17, 0, 7, 'rgba(98,211,255,0.25)'); zone(16, 15, 7, 'rgba(98,211,255,0.25)'); for (const l of [-10, -3, 4, 10]) zone(6, l, 3.4, 'rgba(242,210,27,0.22)'); }
     if (id === 'c2') { zone(16, -10, 9, 'rgba(98,211,255,0.25)'); zone(16, 10, 9, 'rgba(98,211,255,0.25)'); for (const l of [-16, -7, 0, 7, 16]) zone(5, l, 3.3, 'rgba(242,210,27,0.22)'); }
     if (id === 'c1') zone(17, 0, 9, 'rgba(98,211,255,0.25)');
@@ -38070,7 +38116,7 @@ const Diagram = {
     if (id === 'fire') { zone(16, -15, 7, DEEP); zone(17, 0, 7, DEEP); zone(16, 15, 7, DEEP); for (const l of [-2, 5, 10]) zone(6, l, 3.4, UNDER); }
     for (const s of DEF_SLOTS) {
       const [d, lat] = pos[s]; const x = X(lat), y = Y(d);
-      g.strokeStyle = '#ff6a5f'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x - 5, y - 5); g.lineTo(x + 5, y + 5); g.moveTo(x + 5, y - 5); g.lineTo(x - 5, y + 5); g.stroke();
+      g.strokeStyle = '#c0221b'; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 5, y - 5); g.lineTo(x + 5, y + 5); g.moveTo(x + 5, y - 5); g.lineTo(x - 5, y + 5); g.stroke();
       const rushes = DEF_ROLE[s] === 'DL' || ((id === 'blitz' || id === 'goalline') && (s === 'WLB' || s === 'SLB')) || (id === 'fire' && s === 'WLB') || (id === 'cbblitz' && s === 'LCB');
       if (rushes) arrow([[x, y + 6], [x * 0.85 + W / 2 * 0.15, losY + 18]], '#ff6a5f');
     }
