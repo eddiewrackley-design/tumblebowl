@@ -1518,6 +1518,15 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-sign.em svg { width: 72px; height: 72px; }
 .mu-sign.word { font: 900 italic 24px/1 "Big Shoulders Display", Impact, sans-serif; color: var(--t); background: var(--c); padding: 12px 16px 34px; border: 3px solid var(--t); text-transform: uppercase; box-shadow: 0 6px 14px rgba(0,0,0,0.35); }
 .mu-sign.word::after { bottom: -24px; }
+/* the locker: a little team-colored locker on a stick beside the signs. Hover it, or press D (P1) / → (P2) to
+   light it, and it opens the locker room for that team's equipment, this game only */
+.mu-sign.locker { display: block; flex: none; width: 62px; height: 114px; box-sizing: border-box; padding: 0 0 22px; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; transition: transform .15s; }
+.mu-sign.locker svg { width: 62px; height: 92px; display: block; transition: filter .15s; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+.mu-sign.locker:hover svg, .mu-sign.locker:focus-visible svg, .mu-sign.locker.lit svg { filter: drop-shadow(0 0 2px #ffd21a) drop-shadow(0 0 2px #ffd21a) drop-shadow(0 0 10px rgba(255,210,26,.9)); }
+.mu-sign.locker:hover, .mu-sign.locker.lit { transform: translateY(-3px); }
+.mu-sign.locker:focus-visible { outline: none; }
+.mu-sign.locker.lit::before { content: "ENTER"; position: absolute; top: -22px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.5); left: 50%; transform: translateX(-50%); font: 800 10px/1 var(--f-body, sans-serif); letter-spacing: .12em; color: #15171a; background: #ffd21a; border-radius: 3px; padding: 3px 6px; white-space: nowrap; }
+.mu-sign.locker.lit.p2::before { content: "SHIFT"; }
 .mu-mid { position: relative; background: #121418; display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2.2vh, 22px); padding: clamp(14px, 3vh, 30px) 10px; z-index: 2;
   background-image: radial-gradient(rgba(255,255,255,0.035) 1px, transparent 1.4px); background-size: 7px 7px; box-shadow: 0 0 0 0 transparent; }
 .mu-mid::before, .mu-mid::after { content: ""; position: absolute; top: 0; bottom: 0; width: 16px; background: #121418; }
@@ -22058,9 +22067,16 @@ const Custom = {
   ZOOM: { helmet: [0.75, 2.6, 1.3], uniform: [1.4, 5.2, 3.4], cleats: [0.9, 3.2, 1.9], gear: [1.2, 5.2, 3.0], gloves: [0.8, 3.2, 1.6], mouth: [0.75, 2.6, 1.2] },
   open(from) {
     Sfx.init();
-    this.from = from || null; this.who = null; this.road = from === 'road';
+    this.from = from || null; this.who = null; this.road = from === 'road'; this.temp = from === 'game';
     const S = Game.settings;
-    if (this.road) {
+    if (this.temp) {
+      // from the Quick Match locker sprite: one team's equipment for the next game only (nothing is saved)
+      this.def = arguments[1].def;
+      const G = Game.tempGear || (Game.tempGear = {});
+      this.tempBase = Gear.clone(Loadouts.current(this.def, arguments[1].set || 'home'));
+      this.L = Gear.clone(G[this.def.abbr] || this.tempBase);
+      if (this.cat === 'uniform') this.cat = 'helmet';
+    } else if (this.road) {
       // Road to the League: one player's own equipment, in his team's colors (edits go straight into the career)
       this.def = Road.gearTeam();
       this.L = Gear.defaults(this.def, 'home');
@@ -22085,8 +22101,8 @@ const Custom = {
     $('hud').style.visibility = '';
     Gfx.camera.clearViewOffset(); Gfx.resize();
   },
-  back() { Sfx.click(); this.close(); if (this.road) { Road.save(); RoadUI.afterLocker(); } else if (this.from === 'create') CreateCenter.afterLocker(); else if (this.from === 'teams') TeamSelect.open('mine'); else UI.title('match'); },
-  start() { Sfx.click(); this.close(); Game.settings.uniform = this.L.set; Game.saveSettings(); Game.quickMatch(); },
+  back() { Sfx.click(); this.close(); if (this.temp) { this.temp = false; Matchup.open(); return; } if (this.road) { Road.save(); RoadUI.afterLocker(); } else if (this.from === 'create') CreateCenter.afterLocker(); else if (this.from === 'teams') TeamSelect.open('mine'); else UI.title('match'); },
+  start() { if (this.temp) { (Game.tempGear || (Game.tempGear = {}))[this.def.abbr] = Gear.clone(this.L); return this.back(); } Sfx.click(); this.close(); Game.settings.uniform = this.L.set; Game.saveSettings(); Game.quickMatch(); },
 
   /* ---------------- 3D preview ---------------- */
   buildStage() {
@@ -22203,18 +22219,21 @@ const Custom = {
     if (this.road) return this.renderRoad();
     const ov = $('ovCustom'), L = this.L, VL = this.cur(), d = this.def, who = this.who;
     const e = Loadouts.entry(d.abbr);
-    const cats = [['helmet', 'Helmet'], ['uniform', 'Uniform'], ['cleats', 'Cleats'], ['gear', 'Accessories']];
+    const cats = [['helmet', 'Helmet'], ['uniform', 'Uniform'], ['cleats', 'Cleats'], ['gear', 'Accessories']].filter(c => !this.temp || c[0] !== 'uniform');
     if (!cats.some(c => c[0] === this.cat)) this.cat = 'helmet';
     const hex = (c) => '#' + new THREE.Color(c).getHexString();
     const optName = (key, v) => (GEAR_OPTS[key].find(o => o[0] === v) || [, ''])[1];
     const blocked = () => false;
-    const tiles = (label, key, path) => `<div class="lk-group"><div class="lk-h"><span>${label}<em>${optName(key, this.get(path))}</em></span><button class="lk-def" data-def="${path}" title="Back to the team default">Default</button></div><div class="lk-tiles">${GEAR_OPTS[key].map(([v, n]) => `<button class="tile ${this.get(path) === v ? 'on' : ''}" data-path="${path}" data-v='${JSON.stringify(v)}' aria-pressed="${this.get(path) === v}"${blocked(key, v) ? ' disabled title="Fits the SpeedFlex shell only"' : TIPS[key + ':' + v] ? ` title="${TIPS[key + ':' + v]}"` : ''}>${n}</button>`).join('')}</div></div>`;
+    // the game-day locker: equipment only, none of the uniform's colors (shell paint, stripes, jersey, pants, socks)
+    const NOUNI = /^(helmet\.(shell|finish|stripe|stripeColor|stripeWidth|decal|decalColor|chin)|jersey\.|pants\.|acc\.(sockColor|sockAccent))$|^(jersey|pants)\./;
+    const hideP = (path) => this.temp && NOUNI.test(path);
+    const tiles = (label, key, path) => hideP(path) ? '' : `<div class="lk-group"><div class="lk-h"><span>${label}<em>${optName(key, this.get(path))}</em></span><button class="lk-def" data-def="${path}" title="Back to the team default">Default</button></div><div class="lk-tiles">${GEAR_OPTS[key].map(([v, n]) => `<button class="tile ${this.get(path) === v ? 'on' : ''}" data-path="${path}" data-v='${JSON.stringify(v)}' aria-pressed="${this.get(path) === v}"${blocked(key, v) ? ' disabled title="Fits the SpeedFlex shell only"' : TIPS[key + ':' + v] ? ` title="${TIPS[key + ':' + v]}"` : ''}>${n}</button>`).join('')}</div></div>`;
     // the swatches are the school's own colors only
     const PAL = Gear.palette(d), TEAMSW = PAL.map((c, i) => [(SWATCHES.find(x => x[1] === c) || [c === d.jersey ? `${d.school} primary` : c === d.trim ? `${d.school} secondary` : `${d.school} color ${i + 1}`])[0], c]);
     // gloves, cleats, ski mask and mouthpiece take any color; sleeves, bands, elbow pads and towel add white, black and pink
     const swFor = (path) => Gear.colorsFor(path, d).map(c => TEAMSW.find(x => x[1] === c) || [(SWATCHES.find(x => x[1] === c) || ['Color'])[0], c]);
     const colorName = (c, path) => c == null ? (path === 'acc.elbowColor' ? 'Match sleeves' : 'Team color') : ((path ? swFor(path) : TEAMSW).find(x => x[1] === c) || ['Team color'])[0];
-    const sw = (label, path) => `<div class="lk-group"><div class="lk-h"><span>${label}<em>${colorName(this.get(path), path)}</em></span><button class="lk-def" data-def="${path}" title="Back to the team default">Default</button></div><div class="lk-sw">${swFor(path).map(([n, c]) => `<button class="sw-btn ${this.get(path) === c ? 'on' : ''}" style="--c:${hex(c)}" data-path="${path}" data-v="${c}" aria-label="${label}: ${n}" aria-pressed="${this.get(path) === c}" title="${n}"></button>`).join('')}</div></div>`;
+    const sw = (label, path) => hideP(path) ? '' : `<div class="lk-group"><div class="lk-h"><span>${label}<em>${colorName(this.get(path), path)}</em></span><button class="lk-def" data-def="${path}" title="Back to the team default">Default</button></div><div class="lk-sw">${swFor(path).map(([n, c]) => `<button class="sw-btn ${this.get(path) === c ? 'on' : ''}" style="--c:${hex(c)}" data-path="${path}" data-v="${c}" aria-label="${label}: ${n}" aria-pressed="${this.get(path) === c}" title="${n}"></button>`).join('')}</div></div>`;
     // every option is open; the swatches are the school's colors and there are no number controls (numbers are the roster's)
     let body = who && (this.cat === 'uniform' || this.cat === 'helmet') ? `<p class="lk-note lk-team">Colors come from the school's palette. Shell, jersey and pants colors are team-wide: changing them here changes the whole team. ${this.cat === 'helmet' ? 'Facemask and visor are this player\'s own.' : 'His number is his roster number.'}</p>` : who ? '<p class="lk-note lk-team">Only this player wears these changes.</p>' : '';
     if (this.cat === 'helmet') body += (who ? tiles('Helmet', 'model', 'helmet.model') : this.helmetMix()) + tiles('Finish', 'finish', 'helmet.finish') + sw('Shell color', 'helmet.shell') + (Gear.ownMask(VL.helmet.model) ? '' : tiles('Facemask', 'mask', 'helmet.mask')) + sw('Facemask color', 'helmet.maskColor') + tiles('Center stripe', 'stripe', 'helmet.stripe') + (VL.helmet.stripe !== 'none' ? tiles('Stripe width', 'stripeWidth', 'helmet.stripeWidth') + sw('Stripe color', 'helmet.stripeColor') : '') + tiles('Guardian cap', 'cap', 'helmet.cap') + (VL.helmet.cap ? sw('Cap color', 'helmet.capColor') + (VL.helmet.capArt ? tiles('Cap logo', 'capDecal', 'helmet.capDecal') : '') : '') + sw('Chinstrap', 'helmet.chin') + (Gear.ownMask(VL.helmet.model) ? sw('Bumpers', 'helmet.bumper') : '')
@@ -22231,15 +22250,15 @@ const Custom = {
     const saved = e.slots[e.active], dirty = !saved || JSON.stringify(Loadouts.sanitize(d, saved)) !== JSON.stringify(L);
     const state = !saved ? 'Not saved yet' : dirty ? 'Unsaved changes' : 'Saved';
     ov.innerHTML = `<div class="locker${this.hideUI ? ' hide-ui' : ''}">
-      <header class="lk-top"><div><div class="lk-eye">Locker room · Loadout ${e.active + 1} <span class="lk-state ${dirty ? 'dirty' : 'ok'}">${state}</span></div><h2>${d.name} · ${L.set === 'home' ? 'Home' : L.set === 'alt' ? 'Alternate' : 'Away'}</h2>
+      <header class="lk-top"><div><div class="lk-eye">${this.temp ? 'Locker room · Equipment for this game only' : `Locker room · Loadout ${e.active + 1} <span class="lk-state ${dirty ? 'dirty' : 'ok'}">${state}</span>`}</div><h2>${d.name} · ${L.set === 'home' ? 'Home' : L.set === 'alt' ? 'Alternate' : 'Away'}</h2>
         <div class="lk-who" role="group" aria-label="Player to customize"><span>Customizing</span><button class="tile" data-whostep="-1" aria-label="Previous player">‹</button>
           <select id="lkWho" aria-label="Player">${['<option value="">Whole team</option>', '<optgroup label="Offense">', ...PLAYER_SLOTS.slice(0, 11).map(([k, n]) => `<option value="${k}"${who === k ? ' selected' : ''}>${n} #${this.numOf(k)}${L.players && L.players[k] ? ' ★' : ''}</option>`), '</optgroup><optgroup label="Defense">', ...PLAYER_SLOTS.slice(11, 22).map(([k, n]) => `<option value="${k}"${who === k ? ' selected' : ''}>${n} #${this.numOf(k)}${L.players && L.players[k] ? ' ★' : ''}</option>`), '</optgroup><optgroup label="Special teams">', ...PLAYER_SLOTS.slice(22).map(([k, n]) => `<option value="${k}"${who === k ? ' selected' : ''}>${n} #${this.numOf(k)}${L.players && L.players[k] ? ' ★' : ''}</option>`), '</optgroup>'].join('')}</select>
           <button class="tile" data-whostep="1" aria-label="Next player">›</button>${who && L.players && L.players[who] ? '<button class="tile" id="lkWhoReset" title="Back to the team look">Match team</button>' : ''}</div></div>
-        <div class="lk-slots" role="group" aria-label="Loadouts">${[0, 1, 2].map(i => `<button class="tile ${e.active === i ? 'on' : ''}" data-slot="${i}" title="${e.slots[i] ? 'Load this saved look' : 'Empty: starts from team defaults'}">Loadout ${i + 1}${e.slots[i] ? '' : ' · empty'}</button>`).join('')}</div></header>
+        <div class="lk-slots" ${this.temp ? 'hidden' : ''} role="group" aria-label="Loadouts">${[0, 1, 2].map(i => `<button class="tile ${e.active === i ? 'on' : ''}" data-slot="${i}" title="${e.slots[i] ? 'Load this saved look' : 'Empty: starts from team defaults'}">Loadout ${i + 1}${e.slots[i] ? '' : ' · empty'}</button>`).join('')}</div></header>
       <nav class="lk-cats" aria-label="Equipment">${cats.map(([k, n]) => `<button class="${this.cat === k ? 'on' : ''}" data-cat="${k}">${n}</button>`).join('')}<p class="lk-tip">Drag the player to rotate, scroll to zoom. Arrow keys or D-pad move between options; Enter or A selects.</p></nav>
       <div class="lk-stage"><div class="lk-view"><button class="tile" data-preset="0" title="Front view">Front</button><button class="tile" data-preset="0.75" title="Three-quarter view">3/4</button><button class="tile" data-preset="1.5708" title="Side view">Side</button><button class="tile" data-preset="3.1416" title="Rear view">Rear</button><button class="tile" data-rot="-1" aria-label="Rotate left" title="Rotate left">⟲</button><button class="tile" data-zoom="1" aria-label="Zoom out">−</button><button class="tile" data-zoom="-1" aria-label="Zoom in">+</button><button class="tile" data-rot="1" aria-label="Rotate right">⟳</button><button class="tile lk-hide" id="lkHide" title="Hide the panels to see the player (H)">${this.hideUI ? 'Show UI' : 'Hide UI'}</button></div></div>
       <section class="lk-panel">${body}</section>
-      <footer class="lk-bot"><div class="lk-row"><button class="ghost" id="lkReset">${who ? 'Reset player' : 'Reset to default'}</button><button class="ghost" id="lkSave">Save loadout</button><span class="lk-msg" id="lkMsg" role="status"></span></div><div class="lk-row"><button class="ghost" id="lkBack">Back</button><button class="go" id="lkStart">Start game</button></div></footer>
+      <footer class="lk-bot"><div class="lk-row"><button class="ghost" id="lkReset">${who ? 'Reset player' : 'Reset to default'}</button><button class="ghost" id="lkSave" ${this.temp ? 'hidden' : ''}>Save loadout</button><span class="lk-msg" id="lkMsg" role="status"></span></div><div class="lk-row"><button class="ghost" id="lkBack">Back</button><button class="go" id="lkStart">${this.temp ? 'Done' : 'Start game'}</button></div></footer>
     </div>`;
     const panel = ov.querySelector('.lk-panel'); panel.scrollTop = this.scroll || 0;
     panel.addEventListener('scroll', () => { this.scroll = panel.scrollTop; });
@@ -22261,7 +22280,7 @@ const Custom = {
     $('lkWho').onchange = (ev) => { Sfx.click(); this.setWho(ev.target.value || null); this.renderUI(); this.refocus('#lkWho'); };
     ov.querySelectorAll('[data-whostep]').forEach(b => b.onclick = () => { const keys = [null, ...PLAYER_SLOTS.map(x => x[0])]; const i = (keys.indexOf(this.who) + +b.dataset.whostep + keys.length) % keys.length; Sfx.click(); this.setWho(keys[i]); this.renderUI(); this.refocus(`[data-whostep="${b.dataset.whostep}"]`); });
     if ($('lkWhoReset')) $('lkWhoReset').onclick = () => { delete this.L.players[this.who]; this.changed('#lkWho', `${this.whoLabel(this.who)} matches the team again`); };
-    $('lkReset').onclick = () => { if (this.who) { if (this.L.players) delete this.L.players[this.who]; this.changed('#lkReset', `${this.whoLabel(this.who)} back to the team look`); return; } this.L = Loadouts.sanitize(this.def, { set: this.L.set }); Loadouts.working[this.def.abbr] = this.L; this.changed('#lkReset', 'Back to team defaults'); };
+    $('lkReset').onclick = () => { if (this.temp && !this.who) { this.L = Gear.clone(this.tempBase); this.setWho(null, true); this.changed('#lkReset', 'Back to the team\'s equipment'); return; } if (this.who) { if (this.L.players) delete this.L.players[this.who]; this.changed('#lkReset', `${this.whoLabel(this.who)} back to the team look`); return; } this.L = Loadouts.sanitize(this.def, { set: this.L.set }); Loadouts.working[this.def.abbr] = this.L; this.changed('#lkReset', 'Back to team defaults'); };
     $('lkSave').onclick = () => { Loadouts.save(this.def, this.L); this.changed('#lkSave', `Saved to Loadout ${e.active + 1}`); };
     $('lkHide').onclick = () => this.toggleUI();
     $('lkBack').onclick = () => this.back();
@@ -22317,7 +22336,7 @@ const Custom = {
     if (M.includes(v)) { if (M.length > 1) M = M.filter(m => m !== v); } else M.push(v);
     if (M.length > 1) { H.models = M; if (!M.includes(H.model)) H.model = M[0]; } else { delete H.models; H.model = M[0]; }
   },
-  changed(sel, msg) { Sfx.click(); if (!this.road) Loadouts.working[this.def.abbr] = this.L; this.rebuild(); this.msg = msg || ''; this.renderUI(); this.refocus(sel); },
+  changed(sel, msg) { Sfx.click(); if (this.temp) (Game.tempGear || (Game.tempGear = {}))[this.def.abbr] = Gear.clone(this.L); else if (!this.road) Loadouts.working[this.def.abbr] = this.L; this.rebuild(); this.msg = msg || ''; this.renderUI(); this.refocus(sel); },
   refocus(sel) { const el = sel && $('ovCustom').querySelector(sel); if (el) el.focus({ preventScroll: true }); },
 
   /* ---------------- keyboard / gamepad navigation ---------------- */
@@ -24105,6 +24124,20 @@ const Matchup = {
     }
     const p1Keys = { up: two ? ['KeyW'] : ['KeyW', 'ArrowUp'], down: two ? ['KeyS'] : ['KeyS', 'ArrowDown'], left: two ? ['KeyA'] : ['KeyA', 'ArrowLeft'], right: two ? ['KeyD'] : ['KeyD', 'ArrowRight'] };
     const p2Keys = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'] };
+    // the locker: D lights the one on Player 1's team (the team the selector is on), → Player 2's; Enter / Shift opens
+    // it; anything else puts it out
+    if (!this.panel[0] && !this.panel[1] && !this.edit) {
+      const L = this.lockLit, mySide = (w) => w === 'p1' ? (this.cursor || this.S().p1Side) : (this.S().p1Side === 'home' ? 'away' : 'home');
+      if (L && ((L.who === 'p1' && c === 'Enter') || (L.who === 'p2' && (c === 'ShiftRight' || c === 'ShiftLeft')))) { e.preventDefault(); e.stopImmediatePropagation(); this.openLocker(L.side); return; }
+      const lightP1 = c === 'KeyD', lightP2 = two && c === 'ArrowRight';
+      if (lightP1 || lightP2) {
+        const who = lightP1 ? 'p1' : 'p2', side = mySide(who);
+        if (!(who === 'p1' && this.ready[0]) && !(who === 'p2' && this.ready[1])) {
+          this.lockLit = L && L.who === who ? null : { who, side }; Sfx.click && Sfx.click(); this.render(); e.preventDefault(); e.stopImmediatePropagation(); return;
+        }
+      }
+      if (L && c !== 'Tab') { this.lockLit = null; this.render(); }
+    }
     const act = (who, K) => {
       const i = who === 'p1' ? 0 : 1, P = this.panel[i];
       if (K.up.includes(c)) { if (P) this.panelMove(who, -1); else if (!this.ready[i]) this.turn(who === 'p1' && this.cursor ? this.cursor : this.sideOf(who), -1); return true; }
@@ -24160,6 +24193,27 @@ const Matchup = {
     else if (who === 'cpu' && !two) t = `${k(side === 'away' ? '←' : '→')} to change the CPU's team`;
     return t ? `<div class="mu-tip">${t}</div>` : '';
   },
+  /* the locker sprite: a team-colored locker (vents, a handle, the school emblem on the door, a nameplate) */
+  lockerSvg(def) {
+    const c = Emblem.hex(def.jersey), t = Emblem.hex(def.trim), id = 'lk' + (def.abbr || 'x').replace(/\W/g, '');
+    const nm = String(def.mascot || def.abbr || '').toUpperCase(), fs = Math.min(9, 92 / Math.max(4, nm.length));
+    const em = Emblem.svg(def, 26).replace('<svg', '<svg x="18" y="42" width="26" height="26"');
+    return `<svg viewBox="0 0 62 92" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs>
+      <rect x="3" y="2" width="56" height="88" rx="3" fill="${c}" stroke="#0d0f12" stroke-width="2"/>
+      <rect x="7" y="6" width="48" height="80" rx="2" fill="none" stroke="${t}" stroke-width="2" opacity=".85"/>
+      ${[0, 1, 2, 3].map(k => `<rect x="16" y="${12 + k * 5}" width="30" height="2.2" rx="1" fill="#0d0f12" opacity=".55"/>`).join('')}
+      <rect x="11" y="33" width="40" height="7" rx="1" fill="${t}"/><text x="31" y="38.6" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="900" font-size="${fs}" fill="${c}" letter-spacing=".4">${esc(nm)}</text>
+      ${em}<rect x="47" y="50" width="3" height="12" rx="1.2" fill="#d8dbe0" stroke="#0d0f12" stroke-width=".6"/>
+      <rect x="3" y="2" width="56" height="88" rx="3" fill="url(#${id})"/></svg>`;
+  },
+  /* the locker room for one team's equipment (helmet, facemask, visor, cleats, accessories; no uniform colors).
+     The changes last for this game only. */
+  openLocker(side) {
+    const def = College.byIndex(this.sideTeam(side)); if (!def) return;
+    Sfx.click && Sfx.click(); this.lockLit = null;
+    this.el.hidden = true;
+    Custom.open('game', { def, set: this.uniOf(side) });
+  },
   head(who) {
     const col = typeof ringHex === 'function' ? ringHex({ p1: 'ringP1', p2: 'ringP2', cpu: 'ringCpu' }[who]) : { p1: '#e5322d', p2: '#2f7bf0', cpu: '#8a9099' }[who], lab = { p1: 'P1', p2: 'P2', cpu: 'CPU' }[who];
     return `<span class="mu-head ${who}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="5" fill="${col}"/><path d="M3 22c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill="${col}"/></svg><b>${lab}</b></span>`;
@@ -24175,7 +24229,8 @@ const Matchup = {
     const S0 = this.S(), mixH = (side === S0.p1Side ? S0.mix1 : S0.mix2) || {};
     const ed = this.edit && (this.edit.target === 'cpu' ? who === 'cpu' : this.edit.who === who && who !== 'cpu');
     const img = ed ? PlayerArt.url(def, this.lookOf(side), facing, this.rot || 0) : HelmetArt.url(def, mixH.helmet && mixH.helmet !== 'base' ? mixH.helmet : this.uniOf(side), facing);
-    const sign = `<div class="mu-signs"><span class="mu-sign em">${Emblem.svg(def, 84)}</span><span class="mu-sign word" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">${esc(def.mascot)}</span></div>`;
+    const lk = this.lockLit && this.lockLit.side === side ? ` lit ${this.lockLit.who}` : '';
+    const sign = `<div class="mu-signs"><span class="mu-sign em">${Emblem.svg(def, 84)}</span><span class="mu-sign word" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">${esc(def.mascot)}</span><button class="mu-sign locker${lk}" data-locker="${side}" title="Locker room" aria-label="${esc(def.school)} locker room: equipment for this game">${this.lockerSvg(def)}</button></div>`;
     const panel = P ? `<div class="mu-panel own-${owner} ${ed ? 'edit' : ''}" role="menu" aria-label="${owner === 'p1' ? 'Player 1' : 'Player 2'} options"><h4>${ed ? 'Edit uniform' : owner === 'p1' ? 'Player 1' : 'Player 2'} · ${esc(def.school)}</h4>${this.items(owner).map((it, k) => `<button class="mu-item ${k === P.sel ? 'on' : ''} ${it.go ? 'go' : ''}" data-who="${owner}" data-k="${k}" role="menuitem">${it.opts ? `<span>${esc(it.label)}</span><em><i data-d="-1">‹</i>${esc((it.opts.find(o => o[0] === it.val) || it.opts[0])[1])}<i data-d="1">›</i></em>` : `<span>${esc(it.label)}</span>`}</button>`).join('')}<small>${owner === 'p1' ? (this.two() ? 'W/S move · A/D change · Enter select' : '↑↓ move · ←→ change · Enter select') : '↑↓ move · ←→ change · Shift select'}${ed ? ' · Esc go back' : ''}</small></div>` : '';
     return `<section class="mu-half ${side} ${sel ? 'sel' : ''} ${ed ? 'editing' : ''}" style="--c:${Emblem.hex(def.jersey)};--t:${Emblem.hex(def.trim)}">
       <div class="mu-bg"></div>
@@ -24208,9 +24263,10 @@ const Matchup = {
     el.querySelector('#muSwap').onclick = () => this.swap();
     el.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => this.setPlayers(+b.dataset.pl));
     el.querySelectorAll('[data-turn]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); this.turn(b.dataset.turn, +b.dataset.d); });
+    el.querySelectorAll('[data-locker]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); this.openLocker(b.dataset.locker); });
     el.querySelectorAll('[data-pick]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); Sfx.click && Sfx.click(); const w = b.dataset.pick, i = w === 'p1' ? 0 : 1; if (this.panel[i]) this.panelPick(w); else this.openPanel(w); });
     el.querySelectorAll('.mu-half').forEach(h => h.onclick = (ev) => {
-      if (ev.target.closest('.mu-panel') || ev.target.closest('[data-turn]')) return;
+      if (ev.target.closest('.mu-panel') || ev.target.closest('[data-turn]') || ev.target.closest('[data-locker]')) return;
       const side = h.classList.contains('home') ? 'home' : 'away', who = this.sideWho(side);
       if (who === 'cpu') { this.cursor = this.cursor === side ? null : side; this.render(); return; }
       if (!this.panel[who === 'p1' ? 0 : 1]) this.openPanel(who);
@@ -36304,12 +36360,19 @@ const Game = {
     if (s.p1Side) o.home = s.p1Side === 'away' ? 1 : 0;   // the side Player 1 picked on the matchup screen
     if (event && event.neutral) o.home = s.desig === 'opp' ? 1 : 0;   // the designated home team at a neutral site
     // the opponent's uniform when you pick one (otherwise the CPU picks a set that reads against yours)
-    if ((s.oppUni && s.oppUni !== 'auto') || UniMix.any(s.mix1) || UniMix.any(s.mix2)) {
+    const TG = this.tempGear || {}, tg = teamDefs.map(d => TG[d.abbr] || null);
+    if ((s.oppUni && s.oppUni !== 'auto') || UniMix.any(s.mix1) || UniMix.any(s.mix2) || tg[0] || tg[1]) {
       const L = Loadouts.forMatch(teamDefs, new Set(humans.map(h => h.team)), s.uniform, o.home == null ? 0 : o.home);
       if (s.oppUni && s.oppUni !== 'auto') L[1] = Gear.defaults(teamDefs[1], s.oppUni);
+      // the locker sprite's game-day equipment: helmet hardware, cleats and accessories (the uniform stays as picked)
+      for (const i of [0, 1]) { const T = tg[i]; if (!T) continue; const U = L[i] = Gear.clone(L[i]);
+        for (const k of ['model', 'models', 'mask', 'maskColor', 'visor', 'bumper', 'cap', 'capColor', 'capDecal']) { if (T.helmet[k] !== undefined) U.helmet[k] = Gear.clone(T.helmet[k]); else delete U.helmet[k]; }
+        U.cleats = Gear.clone(T.cleats); U.acc = Object.assign(Gear.clone(T.acc), { sockColor: U.acc.sockColor, sockAccent: U.acc.sockAccent });
+        if (T.players) { U.players = Gear.clone(T.players); for (const P of Object.values(U.players)) { if (P.jersey) delete P.jersey; if (P.pants) delete P.pants; } } }
       L[0] = UniMix.apply(teamDefs[0], L[0], s.mix1); L[1] = UniMix.apply(teamDefs[1], L[1], s.mix2);   // pieces mixed in the uniform editor
       o.looks = L;
     }
+    this.tempGear = {};   // the locker sprite's equipment was for this game only
     this.startMatch(o);
     if (event) setTimeout(() => UI.banner({ text: event.name.toUpperCase(), sub: `${event.round}${event.city ? ' · ' + event.city : ''}`, kind: 'info' }), 600);
     else if (College.rivals(teamDefs[0], teamDefs[1])) setTimeout(() => UI.banner({ text: 'RIVALRY GAME', sub: `${teamDefs[0].school} vs ${teamDefs[1].school}`, kind: 'info' }), 600);
