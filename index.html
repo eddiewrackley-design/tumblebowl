@@ -1408,8 +1408,9 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-rat div { width: 58px; background: #f2f2ee; color: #111; text-align: center; padding: 4px 0 3px; box-shadow: 0 4px 10px rgba(0,0,0,0.35); }
 .mu-rat div.dim { background: rgba(242,242,238,0.5); }
 .mu-rat b { display: block; font: 900 28px/1 "Big Shoulders Display", Impact, sans-serif; } .mu-rat span { font-size: 10px; letter-spacing: 0.14em; font-weight: 800; }
-.mu-helm { position: absolute; top: 4%; width: min(34vw, 50vh * 1.27, 560px); aspect-ratio: 560 / 440; perspective: 900px; pointer-events: none; }
-.mu-half.away .mu-helm { right: 2%; } .mu-half.home .mu-helm { left: 2%; }
+.mu-helm { position: absolute; top: 5%; width: min(38vw, 54vh * 1.27, 680px); aspect-ratio: 560 / 440; perspective: 900px; pointer-events: none; }
+.mu-half.away .mu-helm, .mu-half.home .mu-helm { left: 50%; transform: translateX(-50%); }   /* centred in its half */
+.mu-half .mu-helm.player { transform: translateX(-50%); }
 .mu-helm img, .mu-helm svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 22px 28px rgba(0,0,0,0.55)); }
 .mu-helm.player { top: 3%; width: auto; height: 86%; aspect-ratio: 330 / 720; }
 .mu-half.away .mu-helm.player { right: 1%; } .mu-half.home .mu-helm.player { left: 1%; }
@@ -23251,6 +23252,18 @@ const TeamSelect = {
    ============================================================ */
 const HelmetArt = {
   r: null, cache: new Map(),
+  /* the reflection studio for the helmet pictures (built once, on the helmet renderer) */
+  env(R) {
+    if (this._env) return this._env;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#c9d6e6'); g.addColorStop(0.45, '#6d7684'); g.addColorStop(0.55, '#2a2e35'); g.addColorStop(1, '#0c0d10');
+    x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+    x.fillStyle = '#ffffff'; x.fillRect(60, 40, 110, 60); x.fillRect(330, 52, 140, 44);   // softboxes
+    x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(0, 112, 512, 6);                     // a bright horizon strip
+    const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+    const pm = new THREE.PMREMGenerator(R); this._env = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
+    return this._env;
+  },
   /* a side view of the team's helmet. facing: 1 = facing right, -1 = facing left */
   url(def, set, facing) {
     const ready = typeof Gear !== 'undefined' && Gear.glbReady && Gear.glbReady('speedflex');
@@ -23268,7 +23281,7 @@ const HelmetArt = {
       const G = Gear.resolve(L, p, false);
       // the matchup helmet: the school logo on the shell, no mouthpiece hanging off the facemask
       G.acc = Object.assign({}, G.acc, { mouth: 'none' });
-      G.helmet = Object.assign({}, G.helmet, { model: 'speedflex' });   // the matchup display always shows the SpeedFlex shell (the roster mix is on the field)
+      G.helmet = Object.assign({}, G.helmet, { model: 'speedflex', visor: 'smoke' });   // the matchup display: always the SpeedFlex shell, always a dark eye shield
       const art = def.helmetArt || def.art;
       if (art) G.helmet = Object.assign({}, G.helmet, { decal: 'logo', logoArt: G.helmet.logoArt || art, logoP: G.helmet.logoP != null ? G.helmet.logoP : def.jersey });
       Gear.build(v, p, G);
@@ -23278,6 +23291,21 @@ const HelmetArt = {
       hg.traverse(o => { const m = o.material; if (m && m.userData && m.userData.pending) { waiting = true; m.userData.pending.push(() => { this.cache.delete(key); if (typeof Matchup !== 'undefined' && Matchup.isOpen() && Matchup.stage === 'teams') { clearTimeout(this._rt); this._rt = setTimeout(() => Matchup.render(), 30); } }); } });
       if (waiting) this.noCache = true;
       sc.add(hg); hg.position.set(0, 0, 0); hg.quaternion.identity(); hg.scale.setScalar(1); hg.updateMatrixWorld(true);
+      // studio reflections: a soft sky with two softboxes, so the shell and the tinted visor catch light
+      sc.environment = this.env(R);
+      if (!this.visorArtMat) {
+        // a glossy streak across the tinted shield: two diagonal bands of light, brightest at the top edge
+        const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+        x.fillStyle = '#000'; x.fillRect(0, 0, 256, 128);
+        const band = (x0, w, a) => { const g = x.createLinearGradient(x0 - w, 0, x0 + w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.transform(1, 0, -0.55, 1, 40, 0); x.fillStyle = g; x.fillRect(x0 - w, 0, w * 2, 128); x.restore(); };
+        band(96, 26, 0.85); band(150, 9, 0.6);
+        const top = x.createLinearGradient(0, 0, 0, 128); top.addColorStop(0, 'rgba(0,0,0,0)'); top.addColorStop(1, 'rgba(0,0,0,0.65)'); x.fillStyle = top; x.fillRect(0, 0, 256, 128);
+        const t = new THREE.CanvasTexture(c);
+        this.visorArtMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x101216).convertSRGBToLinear(), metalness: 0.9, roughness: 0.06, transparent: true, opacity: 0.95, side: THREE.DoubleSide, envMapIntensity: 2.4, emissive: new THREE.Color(0xdfe8ff), emissiveMap: t, emissiveIntensity: 0.95 });
+      }
+      const vm = this.visorArtMat;
+      const smoke = Gear.visorMat('smoke');
+      hg.traverse(o => { if (o.isMesh && o.material === smoke) o.material = vm; });
       sc.add(new THREE.HemisphereLight(0xffffff, 0x2a2f38, 0.9));
       const k1 = new THREE.DirectionalLight(0xffffff, 1.6); k1.position.set(-facing * 2, 3, 3); sc.add(k1);
       const k2 = new THREE.DirectionalLight(0xbfd4ff, 0.9); k2.position.set(facing * 3, 1.5, -2.5); sc.add(k2);
@@ -23285,7 +23313,7 @@ const HelmetArt = {
       const shell = hg.children.find(o => o.isMesh) || hg, box = new THREE.Box3().setFromObject(shell), ctr = box.getCenter(new V3()), size = box.getSize(new V3());
       ctr.z += size.z * 0.08;   // nudge toward the facemask so shell + mask sit centred
       // side-on, a touch from the front and above, so the facemask reads
-      const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 100), d = Math.max(size.x, size.y, size.z) * 3.7;
+      const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 100), d = Math.max(size.x, size.y, size.z) * 3.35;
       cam.position.set(ctr.x - facing * d * 0.96, ctr.y + d * 0.12, ctr.z + d * 0.3); cam.lookAt(ctr);
       R.setClearColor(0x000000, 0); R.render(sc, cam);
       url = R.domElement.toDataURL('image/png');
@@ -23621,7 +23649,7 @@ const Matchup = {
         <aside class="mo-desc"><h4>${esc(cur.label)}</h4><p>${esc(cur.desc || 'Kick it off.')}</p>${side}<div class="mo-match">${Emblem.svg(A, 46)}<span>at</span>${Emblem.svg(H, 46)}</div></aside></div>
       <footer class="mo-foot"><button class="mo-start ${cur.k === 'start' ? 'on' : ''}" id="moStart">START GAME</button><span class="mo-keys"><kbd>↑↓</kbd> choose · <kbd>←→</kbd> change · <kbd>Enter</kbd> start · <kbd>Esc</kbd> back</span></footer>
     </div>`;
-    el.querySelectorAll('.mo-row').forEach(b => b.onclick = (e) => { this.optI = +b.dataset.i; const d = e.target.dataset.d; if (d) this.optChange(+d); else this.optChange(1); });
+    el.querySelectorAll('.mo-row').forEach(b => b.onclick = (e) => { const d = e.target.closest('[data-d]'); const was = this.optI; this.optI = +b.dataset.i; if (d && b.contains(d)) this.optChange(+d.dataset.d); else if (was !== this.optI) { Sfx.click && Sfx.click(); this.render(); } });   // the box only selects the row; the arrows change it
     el.querySelector('#moStart').onclick = () => this.start();
   },
 };
