@@ -1525,6 +1525,8 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-sign.locker:hover svg, .mu-sign.locker:focus-visible svg, .mu-sign.locker.lit svg { filter: drop-shadow(0 0 2px #ffd21a) drop-shadow(0 0 2px #ffd21a) drop-shadow(0 0 10px rgba(255,210,26,.9)); }
 .mu-sign.locker:hover, .mu-sign.locker.lit { transform: translateY(-3px); }
 .mu-sign.locker:focus-visible { outline: none; }
+.mu-sign.locker::after { display: none; }   /* it stands on the floor, no stick */
+.mu-sign.locker { height: 92px; padding: 0; margin-bottom: 4px; }
 .mu-sign.locker.lit::before { content: "ENTER"; position: absolute; top: -22px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.5); left: 50%; transform: translateX(-50%); font: 800 10px/1 var(--f-body, sans-serif); letter-spacing: .12em; color: #15171a; background: #ffd21a; border-radius: 3px; padding: 3px 6px; white-space: nowrap; }
 .mu-sign.locker.lit.p2::before { content: "SHIFT"; }
 .mu-mid { position: relative; background: #121418; display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2.2vh, 22px); padding: clamp(14px, 3vh, 30px) 10px; z-index: 2;
@@ -12337,7 +12339,7 @@ const _a_side = new V3();
 const Scuffle = {
   list: [], pend: null, play: null, ref: null,
   reset() {
-    for (const p of this.list) { if (p.is('celeb') && p.act.data && p.act.data.scuf) p.act = null; p.celebCtl = null; p.faceDir = null; }
+    for (const p of this.list) { if (p.is('celeb') && p.act.data && p.act.data.scuf) p.act = null; p.celebCtl = null; p.faceDir = null; p.mouthOpen = 0; p.anger = 0; }
     this.list = []; this.pend = null; this.ref = null;
   },
   busy() { return this.list.some(p => p.is('celeb') && p.act.data && p.act.data.scuf); },
@@ -12354,7 +12356,7 @@ const Scuffle = {
   },
   step(m, dt) {
     // done: hand the bodies back to their normal after-the-whistle selves
-    if (this.list.length) this.list = this.list.filter(p => { if (p.is('celeb') && p.act.data && p.act.data.scuf) return true; p.celebCtl = null; p.faceDir = null; return false; });
+    if (this.list.length) this.list = this.list.filter(p => { if (p.is('celeb') && p.act.data && p.act.data.scuf) return true; p.celebCtl = null; p.faceDir = null; p.mouthOpen = 0; p.anger = 0; return false; });
     const P = this.pend; if (!P) { if (this.ref && (this.ref.t -= dt) <= 0) this.ref = null; return; }
     if (m.play !== P.play) { this.pend = null; return; }
     if ((P.t -= dt) > 0) return;
@@ -12382,11 +12384,15 @@ const Scuffle = {
       const ps = w.players.filter(ok);
       for (const x of ps) for (const y of ps) if (x.team === 0 && y.team === 1) { const d = hdist(x.pos, y.pos); if (d < best) { best = d; a = x; b = y; } }
     }
+    // a medium scuffle: two men who battled one on one all play keep going after the whistle (a receiver and
+    // the corner who pressed him, two linemen, a back and the linebacker who hit him late, a tight end and a safety)
+    if (chance(rival ? 0.45 : 0.3) && this.brawl(m, rival)) return;
     if (!a || !b) return;
     if (chance(0.5)) { const t = a; a = b; b = t; }
     const fight = chance(rival ? 0.5 : 0.25);
     const mk = (p, data, dur) => { p.startAct('celeb', dur, Object.assign({ scuf: true, at: null }, data)); p.celebCtl = (pp, dt) => CelebAnim.drive(pp, dt); this.list.push(p); };
     if (!fight) {
+      a.anger = b.anger = 0.7;
       // words: one jaws, the other jaws back (or just stares him down, or waves him off and walks away)
       const dur = 2.6 + Math.random() * 0.9, va = Math.floor(Math.random() * 4), vb = pick([0, 1, 2, 3, 'off']);
       mk(a, { anim: 'jaw', foe: b, v: va }, dur);
@@ -12405,6 +12411,47 @@ const Scuffle = {
     this.ref = { x: (a.pos.x + b.pos.x) / 2, z: (a.pos.z + b.pos.z) / 2, t: dur + 0.5 };
     Bus.emit('scuffle', { a, b, rival });
   },
+  /* the matchups a medium scuffle can come out of: [who starts it, who he goes after, the scenario] */
+  BRAWLS: [
+    [/^(LCB|RCB|NB)$/, /^(X|Z|SL)$/, 'wrcb', 6],
+    [/^(LE|RE|LDT|RDT)$/, /^(LT|LG|C|RG|RT)$/, 'trench', 7.5],
+    [/^(WLB|MLB|SLB)$/, /^(RB|QB)$/, 'late', 5],
+    [/^(FS|SS)$/, /^TE$/, 'te', 6],
+  ],
+  brawl(m, rival) {
+    const w = Game.world, ok = (p) => this.free(p, m) && !p.isRef;
+    const ps = w.players.filter(ok);
+    const opts = [];
+    for (const [ra, rb, kind, reach] of this.BRAWLS) for (const x of ps) if (ra.test(x.slot || '')) for (const y of ps) if (y.team !== x.team && rb.test(y.slot || '')) { const d = hdist(x.pos, y.pos); if (d < reach) opts.push({ a: x, b: y, kind, d }); }
+    if (!opts.length) return false;
+    opts.sort((x, y) => x.d - y.d);
+    const O = opts[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * Math.min(3, opts.length))];
+    // who started it: usually the defender (the corner, the linebacker who came in late), sometimes the other man
+    let a = O.a, b = O.b; if (chance(O.kind === 'late' ? 0.15 : 0.35)) { a = O.b; b = O.a; }
+    const pads = (p) => !p.outfitOv || p.outfitOv === 'pads';
+    const rip = pads(b) && chance(O.kind === 'wrcb' ? 0.75 : O.kind === 'te' ? 0.5 : O.kind === 'trench' ? 0.35 : 0.3);
+    const dur = 7.4 + Math.random() * 1.2, ripAt = 1.35 + Math.random() * 0.4, pullAt = ripAt + 1.9 + Math.random() * 0.6;
+    const mk = (p, data, d) => { p.startAct('celeb', d, Object.assign({ scuf: true, at: null }, data)); p.celebCtl = (pp, dt) => CelebAnim.drive(pp, dt); this.list.push(p); };
+    mk(a, { anim: 'brawl', foe: b, role: 'agg', kind: O.kind, rip, ripAt, pullAt, ph: 0 }, dur);
+    mk(b, { anim: 'brawl', foe: a, role: 'vic', kind: O.kind, ripAt, pullAt, ph: 0.27 }, dur);
+    // teammates pile in to break it up: two from each side (linemen pour in for a trench fight)
+    for (const [p, foe] of [[a, b], [b, a]]) {
+      const mates = w.players.filter(q => q !== p && q.team === p.team && ok(q) && !this.list.includes(q) && hdist(q.pos, p.pos) < 22).sort((x, y) => hdist(x.pos, p.pos) - hdist(y.pos, p.pos)).slice(0, O.kind === 'trench' ? 3 : 2);
+      mates.forEach((q, k) => { mk(q, { anim: 'restrain', mate: p, foe, pullAt: pullAt + k * 0.35, slot: k, yell: true }, dur); });
+      if (mates.length) p.act.data.held = mates[0];
+    }
+    // the sideline empties a little: a coach or two and a couple of players run out, then walk back
+    const S = Gfx.side, cx = (a.pos.x + b.pos.x) / 2, cz = (a.pos.z + b.pos.z) / 2;
+    if (S && S.figs) for (const team of [0, 1]) {
+      const near = S.figs.filter(F => F.real && F.team === team && (F.kind === 'coach' || F.kind === 'player') && F.pose !== 'sit' && !F.rush).sort((x, y) => Math.abs(x.hx - cx) - Math.abs(y.hx - cx)).slice(0, 3);
+      near.forEach((F, k) => { const ang = (team ? 1 : -1) * (0.6 + k * 0.5); F.rush = { x: cx + Math.cos(ang) * (2.6 + k * 0.7), z: cz + Math.sign(F.hz - cz) * (2.2 + k * 0.6) + Math.sin(ang) * 0.6, t: dur - 1.2 + k * 0.3 }; });
+    }
+    this.ref = { x: cx, z: cz, t: dur + 0.5 };
+    Bus.emit('scuffle', { a, b, rival, kind: O.kind, rip });
+    return true;
+  },
+  /* the face while it's going on: mouth running (with breaths), brows down */
+  yell(p, t, k) { p.anger = 1; const burst = Math.sin(t * 1.6 + p.id) > -0.35 ? 1 : 0.15; p.mouthOpen = k * burst * (0.45 + 0.55 * Math.abs(Math.sin(t * 9.5 + p.id * 1.7))); },
   /* where his body goes and which way he faces (CelebAnim.drive hands these to us) */
   drive(p, a, d, t) {
     const foe = d.foe, A = d.anim;
@@ -12412,6 +12459,7 @@ const Scuffle = {
       const M = d.mate; if (!M) return true;
       const awayM = _a_side.subVectors(M.pos, d.foe.pos).setY(0); const L0 = awayM.length() || 1; awayM.multiplyScalar(1 / L0);
       const want = new V3().copy(M.pos).addScaledVector(awayM, 0.7);
+      if (d.slot) want.addScaledVector(_a_side.set(-awayM.z, 0, awayM.x), d.slot === 1 ? 0.55 : -0.55);   // a second man on the other shoulder
       const dd = hdist(want, p.pos);
       if (t < d.pullAt) { if (dd > 0.25) { p.desired.subVectors(want, p.pos).setY(0).multiplyScalar(Math.min(6.5, 1.8 + dd * 2.4) / Math.max(dd, 0.01)); p.sprint = dd > 4; } p.faceDir = _a_side.subVectors(M.pos, p.pos).setY(0).normalize().clone(); }
       else { p.desired.copy(awayM).multiplyScalar(t < a.dur - 0.6 ? 1.5 : 0); p.desired.addScaledVector(_a_side.subVectors(want, p.pos).setY(0), 2); p.faceDir = awayM.clone().negate(); }
@@ -12420,6 +12468,28 @@ const Scuffle = {
     if (!foe) return false;
     const to = new V3().subVectors(foe.pos, p.pos).setY(0), dist = to.length() || 1; to.multiplyScalar(1 / dist);
     p.faceDir = to.clone();
+    if (A === 'brawl') {
+      if (t < d.pullAt) {
+        // still going: chest to chest, wrestling round each other, shoving
+        const gap = 0.62;
+        p.desired.copy(to).multiplyScalar(dist > gap + 0.1 ? Math.min(3, (dist - gap) * 3.2) : dist < gap - 0.12 ? -1 : 0);
+        p.desired.addScaledVector(_a_side.set(-to.z, 0, to.x), (d.role === 'agg' ? 1 : -1) * 0.9 * Math.sin(t * 2.1));
+        const sh = Math.floor((t + d.ph) / 0.75);
+        if (sh !== d.lastSh && t > 0.2 && dist < 1.2 && (sh + (d.role === 'agg' ? 0 : 1)) % 2 === 0) { d.lastSh = sh; foe.vel.addScaledVector(to, 1.5 + Math.random()); if (foe.act && foe.act.data) foe.act.data.rockT = foe.act.t; Sfx.thump && Sfx.thump(0.25); }
+        // the helmet comes off: yanked up and flung aside
+        if (d.rip && !d.ripped && t >= d.ripAt) {
+          d.ripped = true; const W = Game.world, n = new V3(-to.z, 0, to.x).multiplyScalar(chance(0.5) ? 1 : -1).addScaledVector(to, 0.4).normalize();
+          if (W && W.popHelmet && !foe.helmetLoose) { const db = W.deadBall; W.deadBall = false; W.popHelmet(foe, n, 0, p); W.deadBall = db; if (foe.helmetLoose) { foe.helmetLoose.vel.multiplyScalar(0.7); foe.helmetLoose.vel.y += 1.2; } }
+          Sfx.thump && Sfx.thump(0.4);
+        }
+      } else {
+        // pulled apart, fighting to get back at him: lunges forward, dragged back
+        const lunge = Math.sin(t * 3.1 + d.ph * 9) > 0.55 && t < a.dur - 1.4;
+        const back = d.held ? -1.5 : -1;
+        p.desired.copy(to).multiplyScalar(t < a.dur - 0.6 ? (lunge ? 1.4 : back) : 0);
+      }
+      return true;
+    }
     if (A === 'jaw') {
       if (d.walkOff != null && t > d.walkOff) { p.desired.copy(to).multiplyScalar(-1.3); p.faceDir = to.clone().negate(); return true; }   // waves him off and walks away
       const gap = d.v === 3 ? 0.55 : 0.95;
@@ -12444,8 +12514,17 @@ const Scuffle = {
   },
   body(p, a, fx, s) {
     const d = a.data, t = a.t, A = d.anim;
+    if (A === 'brawl') {
+      const pre = t < d.pullAt, sl = this.slapK(d, t);
+      const rock = d.rockT != null && t - d.rockT < 0.5 ? Math.sin(clamp((t - d.rockT) / 0.5, 0, 1) * Math.PI) : 0;
+      if (pre) { fx.leanF = s(0.16 + 0.08 * Math.sin(t * 4) - 0.25 * rock + 0.08 * sl); fx.twist = s(0.32 * sl * (d.role === 'agg' ? 1 : -1) + 0.05 * Math.sin(t * 3)); fx.crouch = s(d.kind === 'trench' ? 0.18 : 0.08); fx.leanS = s(0.05 * Math.sin(t * 2.1)); }
+      else { const lunge = Math.sin(t * 3.1 + d.ph * 9) > 0.55; fx.leanF = s(lunge ? 0.22 : -0.08); fx.twist = s(0.1 * Math.sin(t * 5)); fx.nod = s(0.06 * Math.abs(Math.sin(t * 8))); }
+      this.yell(p, t, pre ? 0.9 : 1);
+      return;
+    }
     if (A === 'jaw') {
-      const t0 = t - (d.delay || 0); if (t0 < 0) return;
+      const t0 = t - (d.delay || 0); this.yell(p, Math.max(0, t0), t0 < 0 ? 0 : d.walkOff != null && t > d.walkOff ? 0.2 : 0.8);
+      if (t0 < 0) return;
       if (d.walkOff != null && t > d.walkOff) { fx.leanF = s(-0.02); fx.nod = s(0.04); return; }
       const burst = Math.max(0, Math.sin(t0 * 6.5)) * (Math.sin(t0 * 1.7) > -0.3 ? 1 : 0.3);
       fx.leanF = s(d.v === 3 ? 0.2 : 0.08 + 0.07 * burst); fx.nod = s(d.v === 3 ? 0.04 : 0.05 * Math.abs(Math.sin(t0 * 8)) * burst);
@@ -12462,7 +12541,13 @@ const Scuffle = {
       fx.crouch = s(0.05 * push);
       return;
     }
-    if (A === 'restrain') { fx.leanF = s(t > d.pullAt ? -0.12 : 0.05); fx.crouch = s(t > d.pullAt ? 0.08 : 0); }
+    if (A === 'restrain') { fx.leanF = s(t > d.pullAt ? -0.12 : 0.05); fx.crouch = s(t > d.pullAt ? 0.08 : 0); if (d.yell) this.yell(p, t, 0.55); else { p.anger = 0.5; p.mouthOpen = 0.3 * Math.abs(Math.sin(t * 7)); } }
+    if (A === 'scuf') this.yell(p, t, 0.8);
+  },
+  /* the slap: 0..1 through each swing (a wind-up and a strike), alternating hands, the two men out of step */
+  slapK(d, t) {
+    if (!(t > d.ripAt + 0.2 && t < d.pullAt + 0.2)) return 0;
+    const u = ((t - d.ripAt + d.ph) % 0.62) / 0.62; return u < 0.55 ? -0.4 * Math.sin(u / 0.55 * Math.PI) : Math.sin((u - 0.55) / 0.45 * Math.PI);
   },
   /* hands: returns true when it set them (TL/TR are the targets) */
   arms(p, a, c, TL, TR, arm, hip) {
@@ -12491,6 +12576,40 @@ const Scuffle = {
       TL.copy(chest).addScaledVector(f, (0.2 + 0.44 * ext) * H).addScaledVector(r, -0.15 * H).addScaledVector(UP, 0.04 * H);
       TR.copy(chest).addScaledVector(f, (0.2 + 0.44 * ext) * H).addScaledVector(r, 0.15 * H).addScaledVector(UP, 0.04 * H);
       return true;
+    }
+    if (A === 'brawl' && foe) {
+      const to = _a_side.subVectors(foe.pos, p.pos).setY(0).normalize(), side = new V3(-to.z, 0, to.x);
+      const close = hdist(foe.pos, p.pos) < 1.35;
+      if (t < d.pullAt + 0.15 && close) {
+        // the helmet rip: both hands on the sides of his helmet, then up and away
+        if (d.rip && t > d.ripAt - 0.45 && t < d.ripAt + 0.3) {
+          const hd = foe.joints[J.HEAD], up = t > d.ripAt ? (t - d.ripAt) / 0.3 : 0;
+          TL.copy(hd).addScaledVector(r, -0.1 * H).addScaledVector(UP, (0.02 + 0.25 * up) * H); TR.copy(hd).addScaledVector(r, 0.1 * H).addScaledVector(UP, (0.02 + 0.25 * up) * H);
+          return true;
+        }
+        const grab = (right, T) => T.copy(foe.joints[J.NECK]).addScaledVector(r, (right ? 0.1 : -0.1) * H).addScaledVector(UP, -0.1 * H).addScaledVector(f, -0.04 * H);
+        const sl = this.slapK(d, t);
+        if (sl !== 0) {
+          // one hand twisted in his jersey, the other one slapping at his head (alternating hands each swing)
+          const right = Math.floor((t - d.ripAt + d.ph) / 0.62) % 2 === 0, T = right ? TR : TL, O = right ? TL : TR;
+          grab(!right, O);
+          const sh = jt[right ? J.RS : J.LS], hd = foe.joints[J.HEAD];
+          if (sl < 0) T.copy(sh).addScaledVector(side, (right ? 1 : -1) * (0.3 - sl * 0.25) * H).addScaledVector(UP, (0.12 - sl * 0.1) * H).addScaledVector(f, -0.05 * H);   // wind up, out wide
+          else T.copy(sh).lerp(hd, Math.min(1, sl * 1.15)).addScaledVector(side, (right ? 1 : -1) * 0.12 * (1 - sl) * H).addScaledVector(UP, 0.05 * H);   // the swing in at his head
+          return true;
+        }
+        // tangled up: fistfuls of jersey and shoulder pad, pushing and pulling
+        grab(false, TL); grab(true, TR); const k = 0.06 * Math.sin(t * 6 + d.ph * 10) * H; TL.addScaledVector(f, k); TR.addScaledVector(f, -k);
+        return true;
+      }
+      if (t >= d.pullAt) {
+        // dragged off: pointing at him, the other hand reaching back for him on every lunge
+        const lunge = Math.sin(t * 3.1 + d.ph * 9) > 0.55;
+        TR.copy(jt[J.RS]).addScaledVector(to, 0.52 * H).addScaledVector(UP, 0.07 * H);
+        if (lunge) TL.copy(jt[J.LS]).addScaledVector(to, 0.55 * H).addScaledVector(UP, 0.1 * H); else hip(false, TL);
+        return true;
+      }
+      return false;
     }
     if (A === 'restrain' && d.mate) {
       const M = d.mate;
@@ -17439,6 +17558,25 @@ const SideReal = {
     if (w && w.ball && F.pose !== 'sit' && F.kind !== 'ref') { const b = w.ball.pos, bh = Math.atan2(b.z - F.hz, b.x - F.hx); h += wrapAng(bh - h) * (0.25 + 0.55 * F.seed); }
     const wantH = h;
     p.heading = F._h == null ? wantH : F._h + wrapAng(wantH - F._h) * Math.min(1, dt * 2.2); F._h = p.heading;
+    // called onto the field (a scuffle): run out, stand there, walk back
+    if (F.rush) {
+      const R0 = F.rush, tx = R0.back ? 0 : R0.x - F.hx, tz = R0.back ? 0 : R0.z - F.hz;
+      const dx = tx - (F.rx || 0), dz = tz - (F.rz || 0), dl = Math.hypot(dx, dz), sp = R0.back ? 2.2 : 6.2;
+      const st = Math.min(dl, sp * dt); if (dl > 0.05) { F.rx = (F.rx || 0) + dx / dl * st; F.rz = (F.rz || 0) + dz / dl * st; }
+      if ((R0.t -= dt) <= 0 && !R0.back) R0.back = true;
+      if (R0.back && dl < 0.08) { F.rush = null; F.rx = F.rz = 0; }
+      if (dl > 0.08) { h = Math.atan2(dx, dz); if (R0.back && Math.hypot(F.rx, F.rz) > 0.1) h = Math.atan2(dx, dz); }
+      else if (!R0.back) h = Math.atan2(R0.x - F.hx - F.rx, R0.z - F.hz - F.rz);
+      p.heading = F._h = F._h == null ? h : F._h + wrapAng(h - F._h) * Math.min(1, dt * 8);
+      p.pos.set(F.hx + F.rx, 0, F.hz + F.rz); p.y = 0; p.state = 'up';
+      p.vel.set(dl > 0.08 ? dx / dl * sp : 0, 0, dl > 0.08 ? dz / dl * sp : 0);
+      const fx = p.fx; fx.sitBack = 0; fx.leanS = 0; fx.crouch = 0; fx.twist = 0; fx.cadence = 1; fx.amp = 1; fx.plant = null; fx.hop = 0; fx.look = 0;
+      fx.leanF = dl > 0.08 && !R0.back ? 0.12 : 0.02; fx.nod = 0.03; fx.arms = dl > 0.08 ? null : (Math.sin(S.t * 3 + F.seed * 9) > 0 ? 'hips' : null);
+      p.mouthOpen = !R0.back && dl < 2 ? 0.35 + 0.4 * Math.abs(Math.sin(S.t * 8 + F.seed * 5)) : 0; p.anger = R0.back ? 0 : 0.6;
+      p.computePose(w ? w.ball : null, dt);
+      return true;
+    }
+    if (p.mouthOpen) { p.mouthOpen = 0; p.anger = 0; }
     p.pos.set(F.hx + F.ox, 0, F.hz + F.oz); p.y = 0; p.state = 'up';
     if (F.kind === 'ref') p.vel.set(F.vx || 0, 0, F.vz || 0); else p.vel.set(0, 0, 0);   // an official runs with the play
     const fx = p.fx;
@@ -19159,7 +19297,26 @@ const Gear = {
       return this.merge(parts);
     });
   },
-  skiGeo() { return this.geo('ski2', () => this.merge([[new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, Math.PI * 0.57, Math.PI * 0.43), this.M(0, -0.2, 0.2, 0, 0, 0, 0.85, 0.89, 0.83)], [new THREE.CylinderGeometry(0.62, 0.66, 0.5, 16, 1, true), this.M(0, -0.85, 0.05)]])); },
+  /* the ski mask is a full balaclava: the whole head, the face up to the nose and the neck, with an opening for the
+     eyes. With the mouthpiece in (down = true) it's pulled down under his chin: the face is open from the brows to
+     the jaw and the fabric bunches in a roll round the chin and neck. */
+  skiGeo(down) {
+    return this.geo('ski3|' + (down ? 1 : 0), () => {
+      // the hood over the skull, with the face window cut out of it
+      const hood = new THREE.SphereGeometry(1, 56, 40).toNonIndexed(); hood.applyMatrix4(this.M(0, 0.06, -0.04, 0, 0, 0, 0.87, 0.98, 0.99));
+      const P = hood.attributes.position.array, keep = [];
+      for (let i = 0; i < P.length; i += 9) {
+        const cx = (P[i] + P[i + 3] + P[i + 6]) / 3, cy = (P[i + 1] + P[i + 4] + P[i + 7]) / 3, cz = (P[i + 2] + P[i + 5] + P[i + 8]) / 3;
+        const win = down ? cz > 0.1 && cy < 0.04 && Math.abs(cx) < 0.74 : cz > 0.25 && cy < 0.05 && cy > -0.4 && Math.abs(cx) < 0.6 * Math.sqrt(Math.max(0, 1 - ((cy + 0.17) / 0.24) ** 2)) + 0.02;
+        if (!win) for (let k = 0; k < 9; k++) keep.push(P[i + k]);
+      }
+      const H2 = new THREE.BufferGeometry(); H2.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); H2.computeVertexNormals();
+      const parts = [[H2, this.M()], [new THREE.CylinderGeometry(0.62, 0.7, 0.62, 18, 1, true), this.M(0, -0.9, 0.04)]];
+      if (!down) parts.push([new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, Math.PI * 0.57, Math.PI * 0.43), this.M(0, -0.2, 0.2, 0, 0, 0, 0.85, 0.89, 0.83)]);   // over the nose, mouth and jaw
+      else parts.push([new THREE.TorusGeometry(0.66, 0.11, 8, 28), this.M(0, -0.9, 0.12, Math.PI / 2 + 0.3, 0, 0, 1.02, 1.1, 1)]);   // rolled down under the chin
+      return this.merge(parts);
+    });
+  },
   /* a hand along +z (out of the wrist): palm, four slightly curled fingers and a thumb on the inside edge */
   handGeo(side) {
     return this.geo('hand|' + side, () => {
@@ -19233,12 +19390,15 @@ const Gear = {
     for (let i = 0; i <= RN; i++) {
       const u = i / RN;
       // the radius down the sleeve: snug under the jersey sleeve at the top, loose below it
-      let r = kind === 'fore' ? 1.02 + 0.1 * Math.sin(Math.PI * Math.min(u / 0.8, 1)) - (u > 0.82 ? (u - 0.82) / 0.18 * 0.26 : 0)
-        : kind === 'upperL' ? 1 + 0.1 * smooth(Math.min(u / 0.5, 1)) - 0.04 * u
+      // the long sleeve is one sleeve to the wrist: the upper piece ends exactly as wide as the forearm piece starts
+      // (no step at the elbow), tapering a little and gathering into a cuff
+      let r = kind === 'fore' ? 1.12 - 0.1 * u - (u > 0.84 ? (u - 0.84) / 0.16 * 0.22 : 0)
+        : kind === 'upperL' ? 1 + 0.08 * smooth(Math.min(u / 0.4, 1)) - 0.13 * smooth(Math.min(1, Math.max(0, (u - 0.4) / 0.6)))
         : 1 + 0.16 * smooth(Math.min(u / 0.7, 1)) + (u > 0.82 ? (u - 0.82) * 0.9 : 0);   // short: a bell at the open hem
       for (let j = 0; j <= SN; j++) {
         const th = j / SN * Math.PI * 2;
-        const fold = (kind === 'fore' && u > 0.82 ? 0.35 : 1) * (0.075 * Math.pow(u, 1.1) * Math.sin(5 * th + seed + u * 1.3) + 0.04 * u * Math.sin(9 * th + seed * 2.1) + 0.02 * Math.sin(13 * th - seed));
+        const fk = kind === 'short' ? Math.pow(u, 1.1) : kind === 'upperL' ? 0.35 + 0.65 * Math.min(1, u * 2) : (u > 0.84 ? 0.35 : 1);   // a long sleeve folds evenly all the way down
+        const fold = fk * (0.075 * Math.sin(5 * th + seed + u * 1.3) + 0.04 * Math.sin(9 * th + seed * 2.1) + 0.02 * Math.sin(13 * th - seed));
         const rr = r * (1 + fold);
         // the hem hangs a little lower on one side
         const y = u - 0.5 + (kind === 'short' && u === 1 ? 0.04 * Math.sin(th + seed) : 0);
@@ -19289,9 +19449,13 @@ const Gear = {
      through the points, its width across the body */
   streamerStep(v, jt, dt, up, fwd, left) {
     const T = v.streamer, H = v.p.H, N = T.N, seg = T.len / N;
-    const sp0 = { front: [0.13, 0.07], left: [0.02, 0.17], right: [0.02, -0.17], back: [-0.135, -0.04] }[v.towelSpot] || [0.13, 0.07];
-    const nrm = this._sn || (this._sn = new V3()); nrm.set(0, 0, 0).addScaledVector(fwd, sp0[0]).addScaledVector(left, sp0[1]).normalize();
-    const A = (this._sa || (this._sa = new V3())).copy(jt[J.PEL]).addScaledVector(up, 0.035 * H).addScaledVector(fwd, sp0[0] * H).addScaledVector(left, sp0[1] * H);
+    // the pants' waist (Gear.pelvisGeo at the waistband: 0.88 of its 0.172 x 0.118 half widths); the top of the towel
+    // goes in just under its surface, so it's tucked in, not floating
+    const wk = v.waK || 1, ex = 0.172 * 0.88 * wk * H, ez = 0.118 * 0.88 * wk * H;
+    const ang = { front: 0.42, left: Math.PI / 2, right: -Math.PI / 2, back: Math.PI + 0.3 }[v.towelSpot]; const an = ang == null ? 0.42 : ang;
+    const cz = Math.cos(an), cx = Math.sin(an);
+    const nrm = this._sn || (this._sn = new V3()); nrm.set(0, 0, 0).addScaledVector(fwd, cz / ez).addScaledVector(left, cx / ex).normalize();
+    const A = (this._sa || (this._sa = new V3())).copy(jt[J.PEL]).addScaledVector(up, 0.03 * H).addScaledVector(fwd, cz * ez * 0.97).addScaledVector(left, cx * ex * 0.97);
     if (!T.pts || T.pts[0].distanceToSquared(A) > 1 || !(dt > 0)) {
       T.pts = []; T.prev = [];
       for (let i = 0; i <= N; i++) { const q = A.clone().addScaledVector(up, -seg * i).addScaledVector(nrm, 0.01 * i); T.pts.push(q); T.prev.push(q.clone()); }
@@ -19312,10 +19476,12 @@ const Gear = {
         const a = P[i], b = P[i + 1]; tmp.subVectors(b, a); const d = tmp.length() || 1e-6, f = (d - seg) / d;
         if (i === 0) b.addScaledVector(tmp, -f); else { a.addScaledVector(tmp, f * 0.5); b.addScaledVector(tmp, -f * 0.5); }
       }
-      for (let i = 1; i <= N; i++) {   // off the body
+      for (let i = 1; i <= N; i++) {   // off the body: an oval round the hips that narrows down the thighs
         const p = P[i]; tmp.subVectors(p, hip); const t = clamp(tmp.dot(ax), 0, al);
-        const c = tmp.addScaledVector(ax, -t); const r = 0.125 * H * (1 - 0.25 * t / al) + 0.004, d = c.length();
-        if (d < r) { if (d > 1e-4) p.addScaledVector(c, (r - d) / d); else p.addScaledVector(nrm, r); }
+        const c = tmp.addScaledVector(ax, -t), k = 1 - 0.3 * clamp(t / al - 0.15, 0, 1);
+        const qf = c.dot(fwd), ql = c.dot(left), rz = ez * 1.04 * k + 0.004, rx = ex * 1.02 * k + 0.004;
+        const e = Math.sqrt((qf / rz) ** 2 + (ql / rx) ** 2);
+        if (e < 1) { if (e > 1e-4) p.addScaledVector(c, 1 / e - 1); else p.addScaledVector(nrm, rz); }
       }
       P[0].copy(A);
     }
@@ -19548,7 +19714,7 @@ const Gear = {
     const armK = (LK.arm || 1) * W, thK = (LK.thigh || 1) * W * Math.sqrt(fat), caK = (LK.calf || 1) * W, nkK = LK.neck || 1;
     const fit = { tight: 0.97, loose: 1.06 }[g.acc.fit || LK.fit] || 1, padK = ({ small: 0.9, big: 1.12 }[g.acc.pads || LK.pads] || 1) * (noPads ? 0.84 : 1);   // no pads: the yoke shrinks to his own shoulders
     v.torso = add(stripeM ? this.torsoGeoUV() : this.torsoGeo(), stripeM || jersey, { shadow: true, s: [0.235 * H * fit * (shK * 0.6 + waK * 0.4), 1, 0.15 * H * fit * chK] });
-    v.pelvis = add(this.pelvisGeo(), pants, { shadow: true, s: [0.172 * H * waK, 0.2 * H, 0.118 * H * waK] });
+    v.pelvis = add(this.pelvisGeo(), pants, { shadow: true, s: [0.172 * H * waK, 0.2 * H, 0.118 * H * waK] }); v.waK = waK;
     v.pads = add(this.padsGeo(), jersey, { shadow: true, s: [H * padK * shK, H * padK, H * padK * Math.sqrt(chK)] });
     v.collar = outfit === 'pads' || outfit === 'coach' ? add(this.collarPatchGeo(), this.collarMat(outfit === 'coach' ? (C.trim != null ? C.trim : WHITE) : g.jersey.trim), { s: [H * padK * shK, H * padK, H * padK * Math.sqrt(chK)], detail: true }) : null;   // the V-neck, printed on the jersey over the pads (a coach: his polo's placket)
     if (v.batched) v.pelvis.userData.shadow = false; else v.pelvis.castShadow = false;
@@ -19579,6 +19745,7 @@ const Gear = {
     const att = (a, b, t0, t1, geo, mat, r, opts = {}) => { const m = add(geo, mat, { ...opts, s: [r, 1, r] }); v.att.push([a, b, t0, t1, m, r]); return m; };
     // the neck: bare, or wrapped in the ski mask's gaiter
     const skiM = g.acc.skimask ? this.mat(g.acc.skimaskColor, 'cloth') : null;
+    const skiDown = !!skiM && g.acc.mouth === 'mouth';   // a mouthpiece in: the ski mask is pulled down under his chin
     att(J.NECK, J.HEAD, 0, 0.55, this.limbGeo('neck', 0, 0.55), skiM || skin, (skiM ? 0.07 : 0.064) * H * nkK);
     const ink = (where) => p.tattoo && p.tattoo !== 'none' ? this.tattooMat(p, where) : null;
     for (const [S, E, Ha, side] of [[J.LS, J.LE, J.LHA, -1], [J.RS, J.RE, J.RHA, 1]]) {
@@ -19597,7 +19764,7 @@ const Gear = {
         const long = g.acc.shirt === 'long';
         const up = att(S, E, 0.4, long ? 1.03 : 0.93, this.baggyGeo(long ? 'upperL' : 'short', seed), shM, 0.071 * H * bag);
         up.userData.cloth = { pin: long ? 'both' : 'top', sag: (long ? 0.016 : 0.024) * H, o: new V3(), vel: new V3(), prev: null, n: 0 };
-        if (long) { const fo = att(E, Ha, -0.05, 0.92, this.baggyGeo('fore', seed + 3), shM, 0.06 * H * bag); fo.userData.cloth = { pin: 'both', sag: 0.02 * H, o: new V3(), vel: new V3(), prev: null, n: 0 }; }
+        if (long) { const fo = att(E, Ha, -0.05, 0.92, this.baggyGeo('fore', seed + 1.3), shM, 0.06 * H * bag); fo.userData.cloth = { pin: 'both', sag: 0.02 * H, o: new V3(), vel: new V3(), prev: null, n: 0 }; }
       }
       const sl = g.acc.sleeves === 'both' || (g.acc.sleeves === 'one' && side === (g.acc.sleeveSide === 'right' ? 1 : -1));
       if (sl) { const sm = this.mat(g.acc.sleeveColor, 'cloth'); att(E, Ha, 0.02, 0.86, this.limbGeo('fore', 0.02, 0.86), sm, 0.055 * H * armK, { detail: true }); att(S, E, 0.5, 1, this.limbGeo('upper', 0.5, 1), sm, 0.066 * H * armK, { detail: true }); }
@@ -19730,29 +19897,33 @@ const Gear = {
       // features: nose, lips, eyes, brows (all from the player's own face parameters)
       const sk = new THREE.Color(p.skinHex != null ? p.skinHex : 0xc68a62);
       // under a ski mask the nose and mouth are covered: they aren't built, so nothing pokes through the cloth
-      if (!skiM) {
+      if (!skiM || skiDown) {
         add(this.noseGeo(FL.nose, FL.noseW), skin, { parent: headG, detail: true, s: fs });
         add(this.lipsGeo(FL.lips), this.mat(sk.clone().multiplyScalar(0.72).getHex(), 'skin'), { parent: headG, detail: true, s: fs });
+        // the open mouth (yelling, jawing): a dark opening between the lips with the top teeth showing; shut, it's hidden
+        v.mouthC = add(G.sph, this.mat(0x2a0b0c, 'skin'), { parent: headG, detail: true, s: [1e-4, 1e-4, 1e-4] });
+        v.teeth = add(G.box, this.mat(0xefece2, 'skin'), { parent: headG, detail: true, s: [1e-4, 1e-4, 1e-4] });
+        v.lipW = [0.17, 0.2, 0.23][FL.lips] || 0.2; v.fs = fs;
       }
       add(this.eyeGeo(FL.eyes, FL.eyeSize, false), this.mat(0xf3efe6, 'skin'), { parent: headG, detail: true, s: fs });
       add(this.eyeGeo(FL.eyes, FL.eyeSize, true), this.mat(FL.eyeColor ? parseInt(String(FL.eyeColor).replace('#', ''), 16) : 0x2a1a10, 'gloss'), { parent: headG, detail: true, s: fs });
-      add(this.browGeo(FL.brow, FL.eyes), this.mat(p.hairHex != null ? p.hairHex : 0x1a1410, 'cloth'), { parent: headG, detail: true, s: fs });
+      v.browM = add(this.browGeo(FL.brow, FL.eyes), this.mat(p.hairHex != null ? p.hairHex : 0x1a1410, 'cloth'), { parent: headG, detail: true, s: fs });
     }
     // a career player's own face: facial hair, eye black, and hair long enough to show under the helmet
     const skinHex = p.skinHex != null ? p.skinHex : Gfx.skin[(p.id * 7 + 3) % Gfx.skin.length], hairHex = p.hairHex != null ? p.hairHex : (p.id % 3 === 0 ? 0x2b1b12 : p.id % 3 === 1 ? 0x121010 : 0x4a3424);
-    const fg = !skiM && Hair.facialGeo(p.facial, FL);
+    const fg = (!skiM || skiDown) && Hair.facialGeo(p.facial, FL);
     if (fg) add(fg, Hair.mat(hairHex, skinHex, 'facial'), { parent: headG, detail: true, s: fs });
     if (g.acc.eyeBlack) add(this.eyeBlackGeo(), this.mat(0x0c0c0d, 'rubber'), { parent: headG, detail: true });
     // hair: the hanging part (locs, braids, long hair) shows under the helmet and sways; the rest only when the helmet is off
     const HB = Hair.build(p.hairStyle), hairMix = Hair.mat(hairHex, skinHex);
     // two versions of the hanging hair: free (helmet off) and packed inside the shell (helmet on)
-    v.hairSway = HB.back ? { obj: add(HB.back, hairMix, { parent: headG }), obj2: HB.helm ? add(HB.helm, hairMix, { parent: headG }) : null } : null;
+    v.hairSway = HB.back && !skiM ? { obj: add(HB.back, hairMix, { parent: headG }), obj2: HB.helm ? add(HB.helm, hairMix, { parent: headG }) : null } : null;
     if (v.hairSway && v.hairSway.obj2) v.hairSway.obj.visible = false;
     // ski mask: pulled up over the nose and mouth, the eyes left clear
-    if (skiM) add(this.skiGeo(), skiM, { parent: headG, detail: true, s: [fs[0] * 1.06, fs[1] * 1.02, 1.07] });   // sized to his face (and a touch over it) so the jaw and cheeks stay inside the cloth
+    if (skiM) add(this.skiGeo(skiDown), skiM, { parent: headG, detail: true, s: [fs[0] * 1.06, fs[1] * 1.02, 1.07] });   // sized to his face (and a touch over it) so the jaw and cheeks stay inside the cloth
     v.bare = [
       add(this.craniumGeo(), skin, { parent: headG }),
-      add(HB.top, hairMix, { parent: headG }),
+      ...(skiM ? [] : [add(HB.top, hairMix, { parent: headG })]),
     ];
     for (const b of v.bare) b.visible = false;
     if (C.ref) {
@@ -19905,11 +20076,31 @@ const Gear = {
       for (const [i, o] of [[0, 0], [1, 0.008]]) { const c = v.clip[i]; c.quaternion.setFromRotationMatrix(m4); c.position.copy(hand).addScaledVector(n, 0.03 * H + o * H).addScaledVector(fa, -0.02 * H); }
     }
     if (v.streamer) this.streamerStep(v, jt, dt, up, fwd, left);
+    // the face: the mouth opens with p.mouthOpen (0..1), the brows drop and pull in with p.anger
+    if (v.mouthC || v.browM) {
+      const k = Math.min(1, (dt || 0.016) * 16), P = v.p;
+      v._mo = (v._mo || 0) + (((P && P.mouthOpen) || 0) - (v._mo || 0)) * k; v._an = (v._an || 0) + (((P && P.anger) || 0) - (v._an || 0)) * Math.min(1, (dt || 0.016) * 6);
+      const o = v._mo, fs = v.fs || [1, 1, 1];
+      if (v.mouthC) {
+        if (o > 0.03) {
+          const w = v.lipW * 0.62 * fs[0] * (1 - 0.15 * o), hgt = (0.022 + 0.1 * o) * fs[1];
+          v.mouthC.scale.set(w, hgt, 0.045); v.mouthC.position.set(0, (-0.635 - 0.045 * o) * fs[1], 0.872);
+          v.teeth.scale.set(w * 1.35, 0.022 * fs[1], 0.03); v.teeth.position.set(0, (-0.635 - 0.045 * o) * fs[1] + hgt * 0.62, 0.895);
+        } else { v.mouthC.scale.set(1e-4, 1e-4, 1e-4); v.teeth.scale.set(1e-4, 1e-4, 1e-4); }
+      }
+      if (v.browM) { const a = v._an; v.browM.position.set(0, -0.045 * a, 0.012 * a); v.browM.scale.set(fs[0] * (1 - 0.06 * a), fs[1] * (1 + 0.15 * a), fs[2]); }
+    }
     if (v.towel) {
       const sp = v.p.speed || 0;
       v.towel.quaternion.copy(q); v.towel.rotateX(Math.min(0.9, sp * 0.06)); v.towel.rotateZ(Math.sin(Gfx.clock * 9 + v.p.id) * 0.08 * Math.min(1, sp / 4));
-      { const sp0 = { front: [0.14, 0.09, 0], left: [0.02, 0.19, Math.PI / 2], right: [0.02, -0.19, -Math.PI / 2], back: [-0.14, -0.09, Math.PI] }[v.towelSpot] || [0.14, 0.09, 0];
-        v.towel.rotateY(sp0[2]); v.towel.position.copy(jt[J.PEL]).addScaledVector(up, -0.12 * H).addScaledVector(fwd, sp0[0] * H).addScaledVector(left, sp0[1] * H); }
+      { // tucked into the waistband: its top edge inside the pants, the rest hanging on the pants' surface
+        const wk = v.waK || 1, ex = 0.172 * 0.9 * wk * H, ez = 0.118 * 0.92 * wk * H;
+        const an = { front: 0.42, left: Math.PI / 2, right: -Math.PI / 2, back: Math.PI + 0.42 }[v.towelSpot]; const a0 = an == null ? 0.42 : an;
+        const cz = Math.cos(a0), cx = Math.sin(a0), ry = Math.atan2(cx / ex, cz / ez);
+        v.towel.rotateY(ry);
+        // hung from its top edge (so when he runs it swings out from the waistband, not from its middle)
+        const ty = (this._ty || (this._ty = new V3())).set(0, 1, 0).applyQuaternion(v.towel.quaternion);
+        v.towel.position.copy(jt[J.PEL]).addScaledVector(up, 0.035 * H).addScaledVector(fwd, cz * ez + Math.cos(ry) * 0.006).addScaledVector(left, cx * ex + Math.sin(ry) * 0.006).addScaledVector(ty, -0.1 * H); }
     }
     // helmet follows the head, facing the same way as the body
     const hu = new V3().subVectors(jt[J.HEAD], jt[J.NECK]).normalize();
@@ -22361,7 +22552,7 @@ const Custom = {
     if (this.cat === 'helmet') body = '<p class="lk-note">Pick your shell: each comes with its own facemask. Shell color, stripes and decals are your school\'s.</p>' + tiles('Helmet', 'model', 'helmet.model') + tiles('Visor', 'visor', 'helmet.visor') + sw('Bumpers', 'helmet.bumper') + tiles('Guardian cap', 'cap', 'helmet.cap') + (VL.helmet.cap ? sw('Cap color', 'helmet.capColor') + (VL.helmet.capArt ? tiles('Cap logo', 'capDecal', 'helmet.capDecal') : '') : '') + tiles('Mouthpiece', 'mouth', 'acc.mouth') + (VL.acc.mouth !== 'none' ? tiles('Mouthpiece style', 'mouthShape', 'acc.mouthShape') + sw('Mouthpiece color', 'acc.mouthColor') : '') + tiles('Eye black', 'onoff', 'acc.eyeBlack') + tiles('Ski mask', 'onoff', 'acc.skimask') + (VL.acc.skimask ? sw('Ski mask color', 'acc.skimaskColor') : '');
     else if (this.cat === 'uniform') body = tiles('Shoulder pads', 'pads', 'acc.pads') + tiles('Jersey fit', 'fit', 'acc.fit') + tiles('Sleeve style', 'sleeve', 'jersey.sleeve') + tiles('Pants length', 'pantsLen', 'pants.length') + tiles('Socks', 'socks', 'acc.socks') + tiles('Sock height', 'sockHeight', 'acc.sockHeight') + sw('Sock color', 'acc.sockColor') + sw('Sock accent', 'acc.sockAccent');
     else if (this.cat === 'cleats') body = tiles('Style', 'cleat', 'cleats.style') + tiles('Finish', 'cleatFinish', 'cleats.finish') + sw('Cleat color', 'cleats.color') + sw('Accent', 'cleats.accent');
-    else body = tiles('Gloves', 'onoff', 'acc.gloveOn') + (VL.acc.gloveOn !== false ? sw('Glove color', 'acc.gloves') : '') + tiles('Undershirt', 'shirt', 'acc.shirt') + (VL.acc.shirt && VL.acc.shirt !== 'none' ? sw('Undershirt color', 'acc.shirtColor') : '') + tiles('Arm sleeves', 'sleeves', 'acc.sleeves') + (VL.acc.sleeves === 'one' ? tiles('Arm sleeve side', 'side', 'acc.sleeveSide') : '') + (VL.acc.sleeves !== 'none' ? sw('Sleeve color', 'acc.sleeveColor') : '') + tiles('Leg sleeves', 'legSleeves', 'acc.legSleeves') + (VL.acc.legSleeves === 'one' ? tiles('Leg sleeve side', 'side', 'acc.legSleeveSide') : '') + (VL.acc.legSleeves !== 'none' ? sw('Leg sleeve color', 'acc.legSleeveColor') : '') + tiles('Wristbands', 'wrist', 'acc.wrist') + (VL.acc.wrist !== 'none' ? sw('Wristband color', 'acc.wristColor') : '') + tiles('Elbow pads', 'elbow', 'acc.elbow') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel style', 'towelStyle', 'acc.towelStyle') + tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '')
+    else body = tiles('Gloves', 'onoff', 'acc.gloveOn') + (VL.acc.gloveOn !== false ? sw('Glove color', 'acc.gloves') : '') + tiles('Sock height', 'sockHeight', 'acc.sockHeight') + tiles('Undershirt', 'shirt', 'acc.shirt') + (VL.acc.shirt && VL.acc.shirt !== 'none' ? sw('Undershirt color', 'acc.shirtColor') : '') + tiles('Arm sleeves', 'sleeves', 'acc.sleeves') + (VL.acc.sleeves === 'one' ? tiles('Arm sleeve side', 'side', 'acc.sleeveSide') : '') + (VL.acc.sleeves !== 'none' ? sw('Sleeve color', 'acc.sleeveColor') : '') + tiles('Leg sleeves', 'legSleeves', 'acc.legSleeves') + (VL.acc.legSleeves === 'one' ? tiles('Leg sleeve side', 'side', 'acc.legSleeveSide') : '') + (VL.acc.legSleeves !== 'none' ? sw('Leg sleeve color', 'acc.legSleeveColor') : '') + tiles('Wristbands', 'wrist', 'acc.wrist') + (VL.acc.wrist !== 'none' ? sw('Wristband color', 'acc.wristColor') : '') + tiles('Elbow pads', 'elbow', 'acc.elbow') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel style', 'towelStyle', 'acc.towelStyle') + tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '')
       + (P.pos === 'QB' ? '<p class="lk-note">Quarterback tip: a wristband carries your play card.</p>' : P.pos === 'WR' || P.pos === 'CB' ? '<p class="lk-note">Skill-position tip: receivers and corners usually wear sticky gloves and a towel.</p>' : '');
     ov.innerHTML = `<div class="locker${this.hideUI ? ' hide-ui' : ''}">
       <header class="lk-top"><div><div class="lk-eye">Road to the League · your equipment</div><h2>${Road.fullName()} · #${P.num}</h2></div></header>
