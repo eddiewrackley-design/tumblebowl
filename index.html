@@ -3,7 +3,7 @@
 <title>Tumble Bowl</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&display=swap">
 <style>
 /* Layout: full-bleed 3D field with a broadcast score bug on top and
    chalkboard-style overlays for menus and play calls. One dark look by design. */
@@ -1432,6 +1432,21 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-arrows button { background: none; border: 0; color: #fff; font-size: 18px; cursor: pointer; padding: 2px 6px; opacity: 0.85; } .mu-arrows button:hover { opacity: 1; transform: scale(1.15); }
 .mu-who { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 17vh, 150px) + 10px); display: flex; align-items: center; gap: 10px; }
 .mu-half.away .mu-who { justify-content: flex-end; padding-right: 6%; } .mu-half.home .mu-who { padding-left: 6%; }
+.mu-chalk { width: 100%; margin-top: 2px; padding: 12px 12px 10px; border-radius: 6px; color: #f3f0e6; text-align: left;
+  background: radial-gradient(120% 80% at 30% 20%, rgba(255,255,255,.07), transparent 60%), radial-gradient(90% 60% at 80% 90%, rgba(255,255,255,.05), transparent 60%), linear-gradient(180deg, #1f2a26, #18211e);
+  border: 3px solid #5a4330; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5), inset 0 0 24px rgba(0,0,0,.45), 0 6px 18px rgba(0,0,0,.4); font-family: "Patrick Hand", "Comic Sans MS", cursive; }
+.mu-chalk, .mu-chalk * { text-shadow: 0 0 1px rgba(255,255,255,.55), 0 0 4px rgba(255,255,255,.12); }
+.mu-chalk h4 { margin: 0 0 4px; font: 700 22px/1 "Cabin Sketch", "Patrick Hand", cursive; letter-spacing: .04em; text-transform: uppercase; color: #fbf6e4; }
+.mu-chalk h5 { margin: 8px 0 2px; font: 700 16px/1 "Cabin Sketch", "Patrick Hand", cursive; letter-spacing: .03em; }
+.mu-chalk .ck-b.p1 h5 { color: var(--ring-p1, #ff6b6b); } .mu-chalk .ck-b.p2 h5 { color: var(--ring-p2, #6fa8ff); }
+.mu-chalk ul { list-style: none; margin: 0; padding: 0; }
+.mu-chalk li { display: flex; gap: 8px; align-items: baseline; font-size: 16px; line-height: 1.25; }
+.mu-chalk .ck-k { flex: none; min-width: 64px; color: #ffe58a; border-bottom: 1.5px dashed rgba(255,229,138,.5); }
+.mu-chalk .ck-d { opacity: .92; }
+.mu-chalk .ck-n { margin: 8px 0 0; font-size: 14px; opacity: .7; }
+.mu-chalk .ck-doodle { width: 92px; height: 30px; color: rgba(243,240,230,.75); float: right; margin: -2px -2px 0 6px; }
+@media (max-height: 640px) { .mu-chalk .ck-n, .mu-chalk .ck-doodle { display: none; } .mu-chalk li { font-size: 14px; } }
+@media (max-height: 520px), (max-width: 900px) { .mu-chalk { display: none; } }
 .mu-tip { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 17vh, 150px) - 16px); z-index: 2; font: 600 12px/1.2 "Barlow Semi Condensed", Arial, sans-serif; letter-spacing: .04em; color: rgba(255,255,255,.78); text-shadow: 0 1px 4px rgba(0,0,0,.6); }
 .mu-tip kbd { display: inline-block; min-width: 14px; text-align: center; margin: 0 2px; padding: 1px 5px; border-radius: 3px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.3); color: #fff; font: 800 11px/1.3 "Barlow Semi Condensed", Arial, sans-serif; }
 .mu-half.away .mu-tip { text-align: right; padding-right: 6%; } .mu-half.home .mu-tip { text-align: left; padding-left: 6%; padding-right: 4%; }
@@ -23588,6 +23603,18 @@ const Matchup = {
     if (!by) return '';
     return `<button class="mu-enter ${by}" data-pick="${by}" aria-label="${by === 'p2' ? 'Player 2' : 'Player 1'}: select team"><kbd>${by === 'p2' ? 'SHIFT' : 'ENTER'}</kbd><span>Select team</span></button>`;
   },
+  /* the directions, chalked on a little playbook board in the middle under the player boxes */
+  chalk() {
+    const two = this.two(), S = this.S();
+    const row = (keys, what) => `<li><span class="ck-k">${keys}</span><span class="ck-d">${what}</span></li>`;
+    const blk = (who, title, rows) => `<div class="ck-b ${who}"><h5>${title}</h5><ul>${rows.join('')}</ul></div>`;
+    const p1 = two
+      ? [row('W / S', 'change team'), row('Enter', 'select team'), row('W / S · A / D', 'move in the menu')]
+      : [row('↑ / ↓', 'change team'), row('← / →', 'pick a side (yours or the CPU)'), row('Enter', 'select team')];
+    const p2 = [row('↑ / ↓', 'change team'), row('Shift', 'select team'), row('↑ ↓ ← →', 'move in the menu')];
+    const doodle = `<svg class="ck-doodle" viewBox="0 0 120 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 10 L20 22 M20 10 L8 22"/><path d="M24 18 C 48 2, 70 34, 96 16" stroke-dasharray="5 5"/><path d="M90 10 L97 16 L89 21"/><circle cx="108" cy="16" r="7"/></g></svg>`;
+    return `<div class="mu-chalk">${doodle}<h4>How to</h4>${blk('p1', two ? 'Player 1' : 'You', p1)}${two ? blk('p2', 'Player 2', p2) : ''}<p class="ck-n">Tab swap sides · 1 / 2 players · Esc back</p></div>`;
+  },
   /* little directions under a player's box: how to change the team, pick a side and select */
   tipLine(side, who, rd, P) {
     if (rd || P) return '';
@@ -23624,7 +23651,7 @@ const Matchup = {
       <div class="mu-helm ${ed ? 'player' : ''} ${sp ? 'spin' + (sp > 0 ? 'D' : 'U') : ''}">${img ? `<img src="${img}" alt="${esc(def.school)} ${ed ? 'uniform' : 'helmet'}">` : Emblem.svg(def, 220)}</div>
       <div class="mu-name"><div><b>${esc(def.abbr)}</b><em>${esc(def.mascot)}</em></div><div class="mu-arrows"><button data-turn="${side}" data-d="-1" aria-label="Previous team">▲</button><button data-turn="${side}" data-d="1" aria-label="Next team">▼</button></div></div>
       <div class="mu-who">${this.head(who)}${rd ? '<span class="mu-rd">READY</span>' : ''}${who === 'cpu' && this.cursor === side ? '<span class="mu-rd sel">P1 SELECTING</span>' : ''}${this.selBox(side, who, rd, P)}</div>
-      ${this.tipLine(side, who, rd, P)}
+
       ${sign}${panel}
     </section>`;
   },
@@ -23639,6 +23666,7 @@ const Matchup = {
         <div class="mu-badge"><b>${riv ? 'RIVALRY' : 'QUICK'}</b><span>${riv ? 'GAME' : 'MATCH'}</span></div>
         <div class="mu-title">${tr ? esc(tr.name) : esc(A.school) + ' at ' + esc(H.school)}</div>
         <div class="mu-modes" role="radiogroup" aria-label="Players"><button class="${two ? '' : 'on'}" data-pl="1" role="radio" aria-checked="${!two}">${this.head('p1')}<span>1 PLAYER</span><kbd>1</kbd></button><button class="${two ? 'on' : ''}" data-pl="2" role="radio" aria-checked="${two}">${this.head('p1')}${this.head('p2')}<span>2 PLAYERS</span><kbd>2</kbd></button></div>
+        ${this.chalk()}
       </div>
       ${this.half('home')}
       ${this.prog ? `<div class="mu-prog">${TeamSelect.program(College.byIndex(this.sideTeam(this.sideOf(this.prog))))}</div>` : ''}
