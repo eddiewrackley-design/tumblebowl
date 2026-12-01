@@ -17898,6 +17898,14 @@ const Gear = {
     return Math.sqrt(((A.r - B.r) ** 2 * 2 + (A.g - B.g) ** 2 * 4 + (A.b - B.b) ** 2 * 3) / 9);
   },
   /* pick an opponent uniform that reads clearly against ours */
+  /* home wears the dark jersey, the visitors the white (or lighter) one: which of a school's two sets that is,
+     whichever way round the school has them labelled */
+  sideSet(def, side) {
+    const lum = (hex) => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
+    const h = lum(this.defaults(def, 'home').jersey.color), a = lum(this.defaults(def, 'away').jersey.color);
+    const darkIsHome = h <= a;
+    return side === 'home' ? (darkIsHome ? 'home' : 'away') : (darkIsHome ? 'away' : 'home');
+  },
   contrastFor(def, other) {
     const home = this.defaults(def, 'home'), away = this.defaults(def, 'away');
     const dh = this.colorDist(home.jersey.color, other.jersey.color), da = this.colorDist(away.jersey.color, other.jersey.color);
@@ -18762,6 +18770,42 @@ const Gear = {
     });
     return this.geo('visor2', () => { const g = new THREE.CylinderGeometry(1.05, 1.07, 0.55, 22, 1, true, -0.85, 1.7); g.translate(0, -0.12, 0.02); return g; });
   },
+  /* the SpeedFlex shield's mounting tabs: one at each top corner, a rounded, slanted trapezoid (tall on the inside,
+     tapering toward the outer edge of the shield) that rides up over the shell's brow like the F7's */
+  visorTabGeo() {
+    return this.geo('visortab|sf', () => {
+      const S = this.glbGeo('shell', 'speedflex').attributes.position.array;
+      // the shell's front surface near a point (the furthest-forward shell vertex close by), so the tab lies on it
+      const shellZ = (x, y) => { let z = -9; for (let i = 0; i < S.length; i += 3) if (Math.abs(S[i] - x) < 0.06 && Math.abs(S[i + 1] - y) < 0.06 && S[i + 2] > 0.2) z = Math.max(z, S[i + 2]); return z; };
+      const visZ = (x) => Math.sqrt(Math.max(0.05, 1 - x * x));
+      const sh = new THREE.Shape(), r = 0.025;
+      // outline (right side, in x/y): base along the shield's top edge, tall inner side, top edge slanting down outward
+      const P = [[0.50, 0.03], [0.80, -0.005], [0.785, 0.065], [0.53, 0.155]];
+      const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      for (let k = 0; k < 4; k++) {
+        const a = P[(k + 3) % 4], b = P[k], c = P[(k + 1) % 4];
+        const la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+        const p0 = lerp2(b, a, r / la), p1 = lerp2(b, c, r / lc);
+        if (k === 0) sh.moveTo(p0[0], p0[1]); else sh.lineTo(p0[0], p0[1]);
+        sh.quadraticCurveTo(b[0], b[1], p1[0], p1[1]);
+      }
+      sh.closePath();
+      const one = new THREE.ShapeGeometry(sh, 8);
+      const pos = one.attributes.position;
+      const zc = new Map();
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), key = x.toFixed(3) + ',' + y.toFixed(3);
+        let z = zc.get(key); if (z == null) { z = Math.max(visZ(x) - 0.18 * Math.max(0, y - 0.02), shellZ(x, y) + 0.014); zc.set(key, z); }
+        pos.setZ(i, z);
+      }
+      const L = one.clone(); L.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1));
+      const ix = L.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }   // mirrored: flip the winding back
+      const g = this.merge([[one, new THREE.Matrix4()], [L, new THREE.Matrix4()]]);
+      const n = g.attributes.position.count, uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = g.attributes.position.getX(i) > 0 ? 0.97 : 0.03; uv[i * 2 + 1] = 0.98; }
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      return g;
+    });
+  },
   /* F7 eye-shield space → SpeedFlex: F7 shield spans y −0.72…0.19 with its front at z 1.26; the SpeedFlex opening runs
      from its top bar (y 0) to its second bar (y −0.72), the bars' front at z ≈ 1.16–1.23 */
   f7ToSF() {
@@ -19404,7 +19448,8 @@ const Gear = {
     }
     if (g.helmet.visor !== 'none') {
       add(this.visorGeo(g.helmet.model), this.visorMat(g.helmet.visor), { parent: hg, detail: true });
-      // the SpeedFlex's shield comes with the F7's cam locks, refitted the same way
+      // the SpeedFlex's shield: its tabs at the top corners, and the F7's cam locks refitted the same way
+      if (g.helmet.model === 'speedflex' && this.glbReady()) add(this.visorTabGeo(), this.visorMat(g.helmet.visor), { parent: hg, detail: true });
       if (g.helmet.model === 'speedflex' && this.glbReady() && this.glbReady('f7') && this.glbGeo('cam', 'f7')) add(this.geo('cam|sf-f7', () => this.glbGeo('cam', 'f7').clone().applyMatrix4(this.f7ToSF())), this.mat(0x9aa1a9, 'hardware'), { parent: hg, detail: true });
     }
     v.mouth = null;
@@ -21710,9 +21755,12 @@ const Loadouts = {
     return L;
   },
   /* the looks of both teams in a match: humans get their loadouts, the CPU picks a clearly different uniform */
-  forMatch(defs, humanTeams, set) {
+  forMatch(defs, humanTeams, set, homeIdx) {
     const looks = [null, null];
     const hs = [...humanTeams];
+    // with the sides known: the home team in its dark set, the visitors in their white/light one
+    const sideOf = (i) => homeIdx == null ? null : (i === homeIdx ? 'home' : 'away');
+    if (homeIdx != null && (set === 'home' || set === 'away') && hs.length) set = Gear.sideSet(defs[hs[0]], sideOf(hs[0]));
     if (hs.length) {
       const t = hs[0]; looks[t] = Gear.clone(this.current(defs[t], set));
       if (!this.working[defs[t].abbr] && looks[t].set !== set && set) this.applySet(defs[t], looks[t], set);
@@ -21721,9 +21769,13 @@ const Loadouts = {
       if (looks[i]) continue;
       const other = looks[1 - i];
       if (humanTeams.has(i)) {
-        let L = Gear.clone(this.current(defs[i], 'home'));
+        let L = Gear.clone(this.current(defs[i], sideOf(i) ? Gear.sideSet(defs[i], sideOf(i)) : 'home'));
         if (other && Gear.colorDist(L.jersey.color, other.jersey.color) < 0.22) L = this.applySet(defs[i], L, L.set === 'home' ? 'away' : 'home');
         looks[i] = L;
+      } else if (sideOf(i)) {
+        // the CPU dresses by the side it's on, unless that would clash with the other team
+        const L = Gear.defaults(defs[i], Gear.sideSet(defs[i], sideOf(i)));
+        looks[i] = !other || Gear.colorDist(L.jersey.color, other.jersey.color) >= 0.22 ? L : Gear.contrastFor(defs[i], other);
       } else looks[i] = other ? Gear.contrastFor(defs[i], other) : Gear.defaults(defs[i], 'home');
     }
     return looks;
@@ -23664,8 +23716,9 @@ const Matchup = {
   },
   uniOf(side) {
     const S = this.S();
-    if (side === S.p1Side) return S.uniform === 'alt' ? 'alt' : side;
-    return S.oppUni && S.oppUni !== 'auto' ? S.oppUni : side;
+    const def = College.byIndex(this.sideTeam(side));
+    if (side === S.p1Side) return S.uniform === 'alt' ? 'alt' : Gear.sideSet(def, side);
+    return S.oppUni && S.oppUni !== 'auto' ? S.oppUni : Gear.sideSet(def, side);
   },
   /* turn through the schools on one side (never the one already on the other side) */
   turn(side, d) {
@@ -35924,7 +35977,7 @@ const Game = {
       Gfx.setEnvironment('rain', o.night === undefined ? true : o.night); Sfx.setWeather(0.11, 'rain'); m.weatherNote = 'rain';
     }
     // uniforms: human teams wear their loadouts, CPU teams pick a clearly contrasting set
-    this.looks = o.looks || Loadouts.forMatch(m.teamDefs, attract ? new Set() : new Set(humans.map(h => h.team)), this.settings.uniform);
+    this.looks = o.looks || Loadouts.forMatch(m.teamDefs, attract ? new Set() : new Set(humans.map(h => h.team)), this.settings.uniform, o.event && o.event.neutral ? null : home);
     const careerP = o.career ? m.careerPlayer() : null;
     this.careerP = null;
     // the career player's size, skills and looks go on before his model is built
@@ -35988,7 +36041,7 @@ const Game = {
     if (event && event.neutral) o.home = s.desig === 'opp' ? 1 : 0;   // the designated home team at a neutral site
     // the opponent's uniform when you pick one (otherwise the CPU picks a set that reads against yours)
     if ((s.oppUni && s.oppUni !== 'auto') || UniMix.any(s.mix1) || UniMix.any(s.mix2)) {
-      const L = Loadouts.forMatch(teamDefs, new Set(humans.map(h => h.team)), s.uniform);
+      const L = Loadouts.forMatch(teamDefs, new Set(humans.map(h => h.team)), s.uniform, o.home == null ? 0 : o.home);
       if (s.oppUni && s.oppUni !== 'auto') L[1] = Gear.defaults(teamDefs[1], s.oppUni);
       L[0] = UniMix.apply(teamDefs[0], L[0], s.mix1); L[1] = UniMix.apply(teamDefs[1], L[1], s.mix2);   // pieces mixed in the uniform editor
       o.looks = L;
@@ -37162,7 +37215,9 @@ const UI = {
     const proj = (v) => { const p = v.clone().project(Gfx.camera); if (p.z > 1) return null; return [clamp((p.x + 1) / 2 * innerWidth, 22, innerWidth - 22), clamp((1 - p.y) / 2 * innerHeight, 70, innerHeight - (innerWidth >= 900 ? 84 : 20))]; };
     Gfx.ctlRing[0].visible = Gfx.ctlRing[1].visible = Gfx.ctlRing[2].visible = false;
     // stars under the star players (they show in replays too)
-    const stars = w && !G.attract ? w.players.filter(p => p.star && !p.ghost) : [];
+    // (not under a player someone is steering: he has his one circle in that player's color)
+    const steered = new Set(G.humans.map(h => h.player).filter(Boolean));
+    const stars = w && !G.attract ? w.players.filter(p => p.star && !p.ghost && !(steered.has(p) && !Replay.active)) : [];
     Gfx.starMarks.forEach((g, i) => { const p = stars[i]; g.visible = !!p; if (p) { g.position.set(p.pos.x, 0, p.pos.z); g.rotation.y = p.team ? Math.PI : 0; } });
     Gfx.tgtRing.visible = false;
     if (w && !G.attract && !Replay.active) {
@@ -37186,13 +37241,6 @@ const UI = {
           }
         }
       });
-      // the CPU's man: grey, under its ball carrier, or (on defense) the defender closest to the ball
-      { const m = G.match, cpu = m && G.humans.length < 2 ? [0, 1].find(t => !G.humans.some(h => h.team === t)) : undefined;
-        if (cpu != null && m.phase === 'live') {
-          const bp = w.ball.holder ? w.ball.holder.pos : w.ball.pos;
-          const q = w.ball.holder && w.ball.holder.team === cpu ? w.ball.holder : w.players.filter(x => x.team === cpu && !x.ghost && x.state === 'up').sort((a, c) => hdist(a.pos, bp) - hdist(c.pos, bp))[0];
-          if (q) { Gfx.ctlRing[2].visible = true; Gfx.ctlRing[2].position.set(q.pos.x, 0.028, q.pos.z); }
-        } }
       const b = w.ball;
       if (b.state === 'air' && (b.kind === 'pass' || b.kind === 'kick' || b.kind === 'punt')) {
         const cp = Cam.cp; if (cp) { Gfx.tgtRing.visible = true; Gfx.tgtRing.position.set(cp.p.x, 0.03, cp.p.z); }
@@ -37592,7 +37640,7 @@ const UI = {
         + sgroup('Presentation', srow('Celebration wheel', seg('pCw', [['1', 'On'], ['0', 'Off']], G.settings.celebWheel !== false ? '1' : '0'))
           + srow('Player 1 circle', seg('pRing1', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringP1 || 'red'))
           + srow('Player 2 circle', seg('pRing2', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringP2 || 'blue'))
-          + srow('CPU circle', seg('pRingC', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringCpu || 'grey'), 'The circle under the player each side is on')
+          + srow('CPU color', seg('pRingC', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringCpu || 'grey'), 'Your circle is under the player you control; the CPU color marks the CPU on the matchup screen')
           + srow('Scoreboard', seg('pBug', [['mix', 'Mix'], ['classic', 'Classic'], ['cbs', 'Wide'], ['abc', 'Band'], ['nbc', 'Center'], ['fox', 'Split']], G.settings.bugStyle || 'mix'), 'Mix: a different broadcast look each game')
           + srow('Auto replays', seg('pRep', [['1', 'On'], ['0', 'Off']], G.autoReplay ? '1' : '0'))
           + srow('Sideline cutscenes', seg('pCut', [['on', 'On'], ['off', 'Off']], G.settings.cutscenes === false ? 'off' : 'on')))
