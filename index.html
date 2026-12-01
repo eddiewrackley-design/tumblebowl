@@ -834,7 +834,51 @@ body:not(:has(#ovMenu:not([hidden]))) .tb-chip { display: none; }
   .bug[data-sty="fox"] .dd b { font-size: 16px; } .bug[data-sty="fox"] .dd span { display: none; }
   .bug[data-sty="fox"] .dd.fourth { background: #c8461f; }
   .bug[data-sty="fox"] .strip { top: calc(100% + 2px); }
+  /* noon: two wide textured plates in the team colors, the school emblems hanging off the outer ends with the
+     rank above and the mascot written under them, white timeout dashes, and a black clock-and-down box underneath;
+     a lower-third ribbon with the offense's leading player slides out behind the team with the ball */
+  .bug[data-sty="noon"] { height: auto; width: 740px; flex-wrap: wrap; justify-content: center; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+  .bug[data-sty="noon"] .tm { flex: 0 0 50%; box-sizing: border-box; height: 60px; min-width: 0; gap: 0; padding: 0 0 0 86px; overflow: visible; border: 0; border-radius: 0; background: var(--tc); box-shadow: 0 8px 22px rgba(0,0,0,.42); }
+  .bug[data-sty="noon"] .tm + .tm { flex-direction: row-reverse; padding: 0 86px 0 0; }
+  .bug[data-sty="noon"] .tm::after { background: radial-gradient(circle, rgba(0,0,0,.2) 1.1px, transparent 1.8px) 0 0 / 6px 6px, repeating-linear-gradient(118deg, rgba(255,255,255,.07) 0 1px, transparent 1px 12px), linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.12)); -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,.3), #000 80%); mask-image: linear-gradient(90deg, rgba(0,0,0,.3), #000 80%); }
+  .bug[data-sty="noon"] .tm + .tm::after { -webkit-mask-image: linear-gradient(270deg, rgba(0,0,0,.3), #000 80%); mask-image: linear-gradient(270deg, rgba(0,0,0,.3), #000 80%); }
+  .bug[data-sty="noon"] .tm .em { position: absolute; left: -16px; top: 50%; transform: translateY(-60%); width: 94px; height: 94px; margin: 0; z-index: 3; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+  .bug[data-sty="noon"] .tm + .tm .em { left: auto; right: -16px; }
+  .bug[data-sty="noon"] .tm .em svg { width: 88px; height: 88px; }
+  .bug[data-sty="noon"] .tm .em::after { content: attr(data-ms); position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%) rotate(-5deg); font: 400 17px/1 "Permanent Marker", "Brush Script MT", cursive; color: #fff; white-space: nowrap; text-shadow: 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 2px 3px 2px rgba(0,0,0,.45); }
+  .bug[data-sty="noon"] .tm .nm { position: static; flex: 1; align-items: flex-end; padding: 0 16px 0 0; }
+  .bug[data-sty="noon"] .tm + .tm .nm { align-items: flex-start; padding: 0 0 0 16px; }
+  .bug[data-sty="noon"] .tm .ab { font-size: 30px; text-transform: uppercase; letter-spacing: .01em; text-shadow: 0 2px 3px rgba(0,0,0,.4); }
+  .bug[data-sty="noon"] .tm .rk { position: absolute; top: -50px; left: -22px; z-index: 4; font: italic 900 27px/1 var(--f-display); color: #fff; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; transform: rotate(-4deg); }
+  .bug[data-sty="noon"] .tm + .tm .rk { left: auto; right: -22px; }
+  .bug[data-sty="noon"] .tm .rec { display: none; }
+  .bug[data-sty="noon"] .tos { gap: 7px; margin-top: 8px; }
+  .bug[data-sty="noon"] .tos i { width: 26px; height: 5px; border-radius: 0; background: #f6f6f2; box-shadow: none; }
+  .bug[data-sty="noon"] .tos i.used { background: rgba(0,0,0,.7); }
+  .bug[data-sty="noon"] .tm .ball { display: none; }
+  .bug[data-sty="noon"] .tm .sc { background: transparent; font-size: 46px; min-width: 64px; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+  .bug[data-sty="noon"] .tm.poss .sc { box-shadow: inset 0 -5px 0 #f6c21a; }
+  .bug[data-sty="noon"] .mid, .bug[data-sty="noon"] .pc, .bug[data-sty="noon"] .dd { height: 38px; box-sizing: border-box; margin-top: 6px; background: #0c0d0f; border: 2px solid #f2f2ee; border-left: 0; border-right: 0; border-radius: 0; color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.45); position: relative; z-index: 2; }
+  .bug[data-sty="noon"] .mid { flex-direction: row; gap: 34px; min-width: 0; padding: 0 22px; border-left: 2px solid #f2f2ee; }
+  .bug[data-sty="noon"] .q { font: 800 22px/1 var(--f-display); color: #fff; letter-spacing: .02em; } .bug[data-sty="noon"] .clk { font-size: 24px; }
+  .bug[data-sty="noon"] .pc { flex-direction: row; gap: 4px; font-size: 18px; color: #ffd64a; padding: 0 10px; } .bug[data-sty="noon"] .pc small { display: none; }
+  .bug[data-sty="noon"] .dd { min-width: 0; flex-direction: row; align-items: center; padding: 0 22px 0 12px; border-right: 2px solid #f2f2ee; }
+  .bug[data-sty="noon"] .dd b { font-size: 22px; } .bug[data-sty="noon"] .dd span { display: none; }
+  .bug[data-sty="noon"] .dd.fourth b { color: #ff8a5c; }
+  .bug[data-sty="noon"] .strip { top: calc(100% + 2px); }
+  .bug[data-sty="noon"] .pst:not(:empty) { display: flex; align-items: center; gap: 22px; position: absolute; z-index: -1; top: 32px; height: 28px; right: calc(100% - 40px); padding: 0 58px 0 20px; background: linear-gradient(90deg, rgba(0,0,0,0), var(--pc, #333) 18%); color: #fff; font: 700 17px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 6px 14px rgba(0,0,0,.35); animation: pstIn .45s ease-out; }
+  .bug[data-sty="noon"] .pst.r:not(:empty) { right: auto; left: calc(100% - 40px); padding: 0 20px 0 58px; background: linear-gradient(270deg, rgba(0,0,0,0), var(--pc, #333) 18%); }
+  .bug[data-sty="noon"] .pst b { font-weight: 800; } .bug[data-sty="noon"] .pst span { font-size: 15px; opacity: .92; }
 }
+.bug .pst { display: none; }
+@keyframes pstIn { from { opacity: 0; clip-path: inset(0 0 0 100%); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+/* a scorebug preview (settings, the quick-match options): the real bug at TV size, scaled into its box */
+.bugpv { position: relative; overflow: hidden; border-radius: 8px; background: linear-gradient(180deg, #3c6b34, #2c5427); min-height: 60px; }
+.bugpv::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 2px, transparent 2px 40px); }
+.bug.pv { position: absolute; top: 50%; bottom: auto; left: 50%; transform: translate(-50%, -50%) scale(var(--s, .5)); max-width: none; }
+.bug.pv .tm .sc { max-width: none; justify-content: center; }
+.sbugpv { margin: 2px 0 12px; } .mo-bugpv { margin-top: 4px; }
+.bugpv-lbl { position: absolute; left: 8px; bottom: 6px; z-index: 2; font: 700 10px/1 var(--f-mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.8); }
 /* Army-Navy: the scorebug gets America's Game across its top */
 .bug[data-mq] { height: 60px; border-color: var(--mq2); box-shadow: 0 0 0 2px var(--mq3), 0 8px 30px rgba(0,0,0,0.5); padding-top: 14px; }
 .bug[data-mq]::before { content: attr(data-mq); position: absolute; top: 0; left: 0; right: 0; height: 14px; font: 800 9px/14px var(--f-body, sans-serif); letter-spacing: 0.18em; text-align: center; color: var(--mq3); background: linear-gradient(90deg, var(--mq1), #f2f2ee 50%, var(--mq2)); }
@@ -2060,6 +2104,8 @@ body.cc-live #bug, body.cc-live #hint, body.cc-live #hurryChip { display: none !
   .bug[data-sty="nbc"] .pc, .bug[data-sty="nbc"] .dd { top: auto; bottom: 100%; border-radius: 4px 4px 0 0; }
   .bug[data-sty="nbc"] .strip { top: auto; bottom: calc(100% + 24px); }
   .bug[data-sty="fox"] .strip { top: auto; bottom: 100%; }
+  .bug[data-sty="noon"] .strip { top: auto; bottom: calc(100% + 52px); }
+  .bug[data-sty="noon"] .hurry-chip { bottom: calc(100% + 34px); }
   .battle, .meter, .tossbox { bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
   .trench { bottom: calc(env(safe-area-inset-bottom, 0px) + 160px); }
   #celebPrompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 13vh + 60px); }
@@ -2077,6 +2123,7 @@ body.cc-live #bug, body.cc-live #hint, body.cc-live #hurryChip { display: none !
     <div class="pc" id="pc" hidden><small>PLAY</small><span id="pcN">40</span></div>
     <div class="dd" id="ddBox"><b id="dn">1st &amp; 10</b><span id="spot">OWN 25</span></div>
     <div class="strip" id="bugStrip"></div>
+    <div class="pst" id="bugPst" aria-hidden="true"></div>
     <div id="hurryChip" class="hurry-chip" hidden>HURRY-UP <small>U</small></div>
   </div>
   <div class="evtag" id="evtag" hidden></div>
@@ -23937,6 +23984,7 @@ const Matchup = {
     R.push({ k: 'diff', label: 'Difficulty', opts: [['rookie', 'Rookie'], ['pro', 'Pro'], ['allpro', 'All-Pro']], def: 'pro', desc: 'How good the CPU is: reactions, decisions and execution.' });
     R.push({ k: 'qLen', label: 'Quarter length', opts: [[2, '2 minutes'], [3, '3 minutes'], [5, '5 minutes'], [8, '8 minutes']], def: 3, desc: 'Minutes in each quarter.' });
     R.push({ k: 'weather', label: 'Weather', opts: [['clear', 'Clear'], ['rain', 'Rain'], ['snow', 'Snow'], ['heavyrain', 'Heavy rain'], ['heavysnow', 'Heavy snow']], def: 'clear', desc: 'Rain and snow make the ball slippery and the footing loose.' });
+    R.push({ k: 'bugStyle', label: 'Scoreboard', opts: BUG_STYLES, def: 'mix', desc: 'The broadcast scoreboard for this game. Mix picks a different look each game.' });
     R.push({ k: 'night', label: 'Kickoff', opts: [['morning', 'Morning'], [false, 'Afternoon'], ['evening', 'Evening'], [true, 'Night']], def: true, desc: 'The time of day the game kicks off: the light changes as the game goes on.' });
     R.push({ k: 'start', label: 'START GAME', act: true });
     return R;
@@ -24113,11 +24161,12 @@ const Matchup = {
       <div class="mo-bg"><span class="a">${Emblem.svg(A, 420)}</span><span class="h">${Emblem.svg(H, 420)}</span></div>
       <header class="mo-top">${this.head('p1')}<b>PLAYER ONE HAS CONTROL</b></header>
       <div class="mo-card"><div class="mo-list" role="listbox" aria-label="Game options">${rows.map((r, k) => r.k === 'start' ? '' : `<button class="mo-row ${k === this.optI ? 'on' : ''}" data-i="${k}" role="option" aria-selected="${k === this.optI}"><span>${esc(r.label)}</span><em><i data-d="-1">‹</i>${esc(String(this.optVal(r)[1]))}<i data-d="1">›</i></em></button>`).join('')}</div>
-        <aside class="mo-desc"><h4>${esc(cur.label)}</h4><p>${esc(cur.desc || 'Kick it off.')}</p>${side}<div class="mo-match">${Emblem.svg(A, 46)}<span>at</span>${Emblem.svg(H, 46)}</div></aside></div>
+        <aside class="mo-desc"><h4>${esc(cur.label)}</h4><p>${esc(cur.desc || 'Kick it off.')}</p>${side}<div class="bugpv mo-bugpv" id="moBugPv"><span class="bugpv-lbl">Scoreboard${(S.bugStyle || 'mix') === 'mix' ? ' · Mix' : ''}</span>${UI.bugPreview(Game.quickTeams(), (S.bugStyle || 'mix') === 'mix' ? 'noon' : S.bugStyle)}</div><div class="mo-match">${Emblem.svg(A, 46)}<span>at</span>${Emblem.svg(H, 46)}</div></aside></div>
       <footer class="mo-foot"><button class="mo-start ${cur.k === 'start' ? 'on' : ''}" id="moStart">START GAME</button><span class="mo-keys"><kbd>↑↓</kbd> choose · <kbd>←→</kbd> change · <kbd>Enter</kbd> start · <kbd>Esc</kbd> back</span></footer>
     </div>`;
     el.querySelectorAll('.mo-row').forEach(b => b.onclick = (e) => { const d = e.target.closest('[data-d]'); const was = this.optI; this.optI = +b.dataset.i; if (d && b.contains(d)) this.optChange(+d.dataset.d); else if (was !== this.optI) { Sfx.click && Sfx.click(); this.render(); } });   // the box only selects the row; the arrows change it
     el.querySelector('#moStart').onclick = () => this.start();
+    { const box = el.querySelector('#moBugPv'); UI.cycleBugPreview(box, (S.bugStyle || 'mix') === 'mix'); requestAnimationFrame(() => UI.fitBugPreview(box)); }
   },
 };
 
@@ -37204,6 +37253,8 @@ const Sandbox = {
 /* the player-indicator colors (the circle under your man and the tag over him): Settings › Gameplay */
 const RING_COLORS = [['red', 'Red', '#e8262d'], ['blue', 'Blue', '#2f7fff'], ['grey', 'Grey', '#9aa0a8'], ['yellow', 'Yellow', '#f2d21b'], ['green', 'Green', '#2fcf5a'],
   ['purple', 'Purple', '#9a4dff'], ['orange', 'Orange', '#ff7a1a'], ['cyan', 'Cyan', '#3fd8ff'], ['pink', 'Pink', '#ff5fb4'], ['white', 'White', '#f4f4f0']];
+/* the scoreboard looks (Mix picks one per game); set from the main-menu settings or a game's options before kickoff */
+const BUG_STYLES = [['mix', 'Mix'], ['classic', 'Classic'], ['cbs', 'Wide'], ['abc', 'Band'], ['nbc', 'Center'], ['fox', 'Split'], ['noon', 'Noon']];
 const RING_DEFAULT = { ringP1: 'red', ringP2: 'blue', ringCpu: 'grey' };
 function ringHex(k) { const key = (typeof Game !== 'undefined' && Game.settings && Game.settings[k]) || RING_DEFAULT[k]; const c = RING_COLORS.find(x => x[0] === key) || RING_COLORS.find(x => x[0] === RING_DEFAULT[k]); return c[2]; }
 function applyRingColors() {
@@ -37226,11 +37277,9 @@ const UI = {
       $('ab' + i).textContent = d.abbr; $('sw' + i).style.background = '#' + col.getHexString();
       // the team panel in the school's colors: its jersey color, deepened toward the emblem edge (a near-white
       // jersey uses the trim instead, so the white text always reads)
-      let c = col.clone(); const hsl = {}; c.getHSL(hsl); if (hsl.l > 0.72) { c = new THREE.Color(d.trim != null ? d.trim : 0x2a2d32); c.getHSL(hsl); }
-      if (hsl.l > 0.6) c.setHSL(hsl.h, hsl.s, 0.42);
-      const c2 = c.clone().multiplyScalar(0.45);
-      const tm = $('t' + i); tm.style.setProperty('--tc', '#' + c.getHexString()); tm.style.setProperty('--tc2', '#' + c2.getHexString());
-      $('em' + i).innerHTML = typeof Emblem !== 'undefined' ? Emblem.svg(d, 38) : '';
+      const [c, c2] = this.bugColors(d, col);
+      const tm = $('t' + i); tm.style.setProperty('--tc', c); tm.style.setProperty('--tc2', c2);
+      $('em' + i).innerHTML = typeof Emblem !== 'undefined' ? Emblem.svg(d, 38) : ''; $('em' + i).dataset.ms = d.mascot || '';
       // national rank (top 25 only) and the record, when the game has them (a Dynasty week, or the static poll)
       const rk = info.rank ? info.rank[i] : (typeof Pregame !== 'undefined' && Pregame.rank && d.rating && Game.mode === 'match' ? Pregame.rank(d) : 0);
       $('rk' + i).textContent = rk && rk <= 25 ? '#' + rk : '';
@@ -37238,11 +37287,35 @@ const UI = {
       $('rec' + i).hidden = !info.rec;
     }
     // the broadcast's look: one of the network styles (picked once per game when set to Mix)
-    { const want = Game.settings.bugStyle || 'mix', bug = $('bug'), ST = ['classic', 'cbs', 'abc', 'nbc', 'fox'];
+    { const want = Game.settings.bugStyle || 'mix', bug = $('bug'), ST = BUG_STYLES.map(x => x[0]).filter(k => k !== 'mix');
       const sty = want === 'mix' ? (m._bugSty || (m._bugSty = ST[Math.floor(Math.random() * ST.length)])) : want;
       if (sty === 'classic' || bug.hasAttribute('data-mq')) delete bug.dataset.sty; else bug.dataset.sty = sty; }
     this.bugS = { sc: [m.score[0], m.score[1]], poss: m.poss, down: m.down, q: m.quarter, two: false, pc: 0, ph: null };
     $('bugStrip').classList.remove('on');
+  },
+  /* a team's scorebug panel colors: its jersey color, deepened toward the emblem edge (a near-white jersey uses
+     the trim instead, so the white text always reads) */
+  bugColors(d, col) {
+    let c = (col || new THREE.Color(d.jersey)).clone(); const hsl = {}; c.getHSL(hsl); if (hsl.l > 0.72) { c = new THREE.Color(d.trim != null ? d.trim : 0x2a2d32); c.getHSL(hsl); }
+    if (hsl.l > 0.6) c.setHSL(hsl.h, hsl.s, 0.42);
+    return ['#' + c.getHexString(), '#' + c.clone().multiplyScalar(0.45).getHexString()];
+  },
+  /* a stand-alone copy of the scorebug for a preview (two teams, a sample game state) */
+  bugPreview(defs, sty) {
+    const tm = (d, i, sc) => { const [c, c2] = this.bugColors(d); return `<div class="tm${i === 0 ? ' poss' : ''}" style="--tc:${c};--tc2:${c2}"><span class="em" data-ms="${esc(d.mascot || '')}">${Emblem.svg(d, 38)}</span><span class="nm"><span class="top"><span class="rk">${i ? '#9' : '#4'}</span><span class="ab">${esc(d.abbr)}</span></span><span class="rec">0-0</span><span class="tos"><i></i><i></i><i${i ? ' class="used"' : ''}></i></span></span><span class="ball" aria-hidden="true"></span><span class="sc">${sc}</span></div>`; };
+    return `<div class="bug pv" ${sty && sty !== 'classic' ? `data-sty="${sty}"` : ''} aria-hidden="true">${tm(defs[0], 0, 7)}${tm(defs[1], 1, 3)}<div class="mid"><span class="q">2nd</span><span class="clk">6:33</span></div><div class="dd"><b>1st &amp; 10</b><span>OWN 35</span></div></div>`;
+  },
+  /* Mix: the preview steps through every look */
+  cycleBugPreview(box, on) {
+    clearInterval(this._pvT); this._pvT = 0; if (!on) return;
+    const L = BUG_STYLES.map(x => x[0]).filter(k => k !== 'mix'); let i = L.indexOf('noon');
+    this._pvT = setInterval(() => { const b = box.querySelector('.bug.pv'); if (!b || !box.isConnected) { clearInterval(this._pvT); return; } i = (i + 1) % L.length; if (L[i] === 'classic') delete b.dataset.sty; else b.dataset.sty = L[i]; this.fitBugPreview(box); }, 1600);
+  },
+  /* fit a preview inside its box (the real bug is drawn at TV size) */
+  fitBugPreview(box) {
+    const b = box && box.querySelector('.bug.pv'); if (!b) return;
+    const w = b.offsetWidth, h = b.offsetHeight, s = Math.min(1, (box.clientWidth - 12) / Math.max(1, w + 44));
+    b.style.setProperty('--s', s.toFixed(3)); box.style.height = Math.ceil(h * s + 64) + 'px';
   },
   /* a strip that slides out under the bug for a big moment, in the team's color */
   bugStrip(text, team, sub) {
@@ -37292,6 +37365,11 @@ const UI = {
         const tm = $('t' + i); tm.classList.remove('pop'); void tm.offsetWidth; tm.classList.add('pop');
         if (dlt > 0) this.bugStrip(dlt >= 6 ? 'TOUCHDOWN' : dlt === 3 ? 'FIELD GOAL' : dlt === 1 ? 'EXTRA POINT GOOD' : dlt === 2 ? (performance.now() - (S.safetyT || 0) < 4000 ? 'SAFETY' : 'TWO-POINT GOOD') : 'SCORE', i, `${m.teamDefs[0].abbr} ${m.score[0]} · ${m.teamDefs[1].abbr} ${m.score[1]}`);
       }
+      { const ps = $('bugPst'); if (ps) { let h = '';
+        if ($('bug').dataset.sty === 'noon' && (m.phase === 'presnap' || m.phase === 'call') && !G.attract && typeof QBreak !== 'undefined' && QBreak.hist && QBreak.hist()) {
+          const now = performance.now(); if (!S.pstT || now - S.pstT > 900 || S.pstP !== m.poss) { S.pstT = now; S.pstP = m.poss; try { const L = QBreak.studioLeaders(m.poss)[0]; S.pstH = L ? `<b>${L[1]}</b><span>${L[2]}</span>` : ''; } catch (e) { S.pstH = ''; } }
+          h = S.pstH || ''; }
+        if (ps.innerHTML !== h) { ps.innerHTML = h; ps.classList.toggle('r', m.poss === 1); ps.style.setProperty('--pc', $('t' + m.poss).style.getPropertyValue('--tc')); } } }
       if (m.poss !== S.poss) { S.poss = m.poss; const tm = $('t' + m.poss); if (tm) { tm.classList.remove('possin'); void tm.offsetWidth; tm.classList.add('possin'); } }
       if (m.phase === 'presnap' || m.phase === 'call') S.down = m.down;
       // the end of each half under two minutes, overtime
@@ -37766,7 +37844,10 @@ const UI = {
     const seg = (id, opts, cur) => `<div class="seg" id="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const V = (k) => Math.round((G.settings[k] == null ? 1 : G.settings[k]) * 100);
     const TABS = [['game', 'Gameplay'], ['cam', 'Camera'], ['gfx', 'Graphics'], ['audio', 'Audio'], ['keys', 'Keyboard'], ['pad', 'Controller'], ['road', 'Road to the League']];
-    const tab = TABS.some(t => t[0] === this.setTab) ? this.setTab : 'game';
+    // settings from the main menu carry everything; in a game only what applies to that game's mode (no Road to the
+    // League settings outside a Road to the League game; the scoreboard is picked before kickoff)
+    const showTab = (k) => k !== 'road' || asSettings || G.mode === 'career';
+    const tab = TABS.some(t => t[0] === this.setTab && showTab(t[0])) ? this.setTab : 'game';
     const panes = {
       game: sgroup('Battles', srow('Tackle battles', seg('pBat', [['1', 'Mash to win'], ['0', 'Automatic']], G.settings.battles !== false ? '1' : '0'), 'Mash when you\'re wrapped up, or let the ratings decide')
           + srow('Jump balls', seg('pJb', [['1', 'Mash to win'], ['0', 'Automatic']], G.settings.jumpBalls !== false ? '1' : '0'))
@@ -37775,12 +37856,12 @@ const UI = {
           + srow('Player 1 circle', seg('pRing1', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringP1 || 'red'))
           + srow('Player 2 circle', seg('pRing2', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringP2 || 'blue'))
           + srow('CPU color', seg('pRingC', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringCpu || 'grey'), 'Your circle is under the player you control; the CPU color marks the CPU on the matchup screen')
-          + srow('Scoreboard', seg('pBug', [['mix', 'Mix'], ['classic', 'Classic'], ['cbs', 'Wide'], ['abc', 'Band'], ['nbc', 'Center'], ['fox', 'Split']], G.settings.bugStyle || 'mix'), 'Mix: a different broadcast look each game')
+          + (asSettings ? srow('Scoreboard', seg('pBug', BUG_STYLES, G.settings.bugStyle || 'mix'), 'Mix: a different broadcast look each game. Also set in a game\'s options before kickoff') + `<div class="bugpv sbugpv" id="pBugPv"></div>` : '')
           + srow('Auto replays', seg('pRep', [['1', 'On'], ['0', 'Off']], G.autoReplay ? '1' : '0'))
           + srow('Sideline cutscenes', seg('pCut', [['on', 'On'], ['off', 'Off']], G.settings.cutscenes === false ? 'off' : 'on')))
         + sgroup('Device', srow('Touch controls', seg('pTouch', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], G.settings.touch || 'auto'))
           + srow('Debug view', seg('pDbg', [['1', 'On'], ['0', 'Off']], G.debug ? '1' : '0'))),
-      cam: sgroup('Game camera', (Cam.career() ? srow('Road to the League', seg('pCamC', Cam.CAREER_CAMS, Cam.careerMode(G.settings.camCareer))) : '')
+      cam: sgroup('Game camera', (Cam.career() || (asSettings && !G.match) ? srow('Road to the League', seg('pCamC', Cam.CAREER_CAMS, Cam.careerMode(G.settings.camCareer))) : '')
           + srow('On offense', seg('pCamO', Cam.list('off').map(k => [k, CAM_MODES[k].short]), G.settings.camOff))
           + srow('On defense', seg('pCamD', Cam.list('def').map(k => [k, CAM_MODES[k].short]), G.settings.camDef))),
       gfx: (() => { const Q = GfxQ.current(), rec = GFX_PRESETS[GfxQ.recommend()].name;
@@ -37806,12 +37887,12 @@ const UI = {
     const head = asSettings ? `<h2>Settings</h2><p class="sub">Saved on this device</p>` : `<h2>Paused</h2><p class="sub">${G.mode === 'sandbox' ? 'Physics sandbox' : G.match ? `${G.match.teamDefs[0].abbr} ${G.match.score[0]} – ${G.match.score[1]} ${G.match.teamDefs[1].abbr}` : ''}</p>
       <div class="pacts"><button class="go" id="pRes">Resume</button><button class="ghost" id="pRst">Restart</button><button class="ghost" id="pQuit">Quit to menu</button></div><h3 class="shd">Settings</h3>`;
     ov.innerHTML = `<div class="sheet set2"><div class="shead">${head}</div>
-      <nav class="stabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}">${n}</button>`).join('')}</nav>
+      <nav class="stabs" role="tablist">${TABS.filter(t => showTab(t[0])).map(([k, n]) => `<button role="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}">${n}</button>`).join('')}</nav>
       <div class="spanes">${TABS.map(([k]) => `<div class="spane" data-pane="${k}" ${k === tab ? '' : 'hidden'}>${panes[k]}</div>`).join('')}</div>
       <div class="sfoot"><button class="ghost sm" id="pCtlView">Controls view</button>${asSettings ? '<button class="ghost sm" id="pSetup">Redo first-time setup</button><button class="go" id="pRes">Done</button>' : ''}</div></div>`;
     ov.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { Sfx.click && Sfx.click(); this.setTab = b.dataset.tab; ov.querySelectorAll('[data-tab]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); ov.querySelectorAll('.spane').forEach(p => p.hidden = p.dataset.pane !== this.setTab); });
     ov.hidden = false;
-    const bind = (id, f) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => { f(b.dataset.v); $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+    const bind = (id, f) => $(id) && $(id).querySelectorAll('button').forEach(b => b.onclick = () => { f(b.dataset.v); $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
     if ($('pCamC')) bind('pCamC', v => { Cam.setCareer(v); if (v !== 'focus' && RoadCtl.lockOn) RoadCtl.setLock(false); });
     RoadCtl.wire(bind);
     PadCfg.wire(bind, () => { this.togglePause(); this.togglePause(asSettings); });
@@ -37829,7 +37910,10 @@ const UI = {
     bind('pRing1', v => { G.settings.ringP1 = v; G.saveSettings(); applyRingColors(); });
     bind('pRing2', v => { G.settings.ringP2 = v; G.saveSettings(); applyRingColors(); });
     bind('pRingC', v => { G.settings.ringCpu = v; G.saveSettings(); applyRingColors(); });
-    bind('pBug', v => { G.settings.bugStyle = v; G.saveSettings(); if (G.match) { if (v === 'mix') G.match._bugSty = null; UI.paintBug(); } });
+    const bugPv = () => { const box = $('pBugPv'); if (!box) return; const T = G.quickTeams ? G.quickTeams() : [COLLEGE_TEAMS[0], COLLEGE_TEAMS[1]], v = G.settings.bugStyle || 'mix';
+      box.innerHTML = `<span class="bugpv-lbl">Preview${v === 'mix' ? ' · Mix shows one of these each game' : ''}</span>` + UI.bugPreview(T, v === 'mix' ? 'noon' : v); UI.cycleBugPreview(box, v === 'mix'); requestAnimationFrame(() => UI.fitBugPreview(box)); };
+    bind('pBug', v => { G.settings.bugStyle = v; G.saveSettings(); bugPv(); });
+    bugPv(); ov.querySelectorAll('[data-tab="game"]').forEach(b => b.addEventListener('click', () => requestAnimationFrame(() => UI.fitBugPreview($('pBugPv')))));
     bind('pWxQ', v => { G.settings.wxQ = +v; G.saveSettings(); Gfx.precipScale = +v; Gfx.precipFor(); });
     const redraw = () => { const t = this.setTab; this.togglePause(); this.togglePause(asSettings); this.setTab = t; };
     bind('pGfxQ', v => { if (v === 'custom') return; GfxQ.setPreset(v); redraw(); });
