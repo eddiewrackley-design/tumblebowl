@@ -19300,8 +19300,8 @@ const Gear = {
   /* the ski mask is a full balaclava: the whole head, the face up to the nose and the neck, with an opening for the
      eyes. With the mouthpiece in (down = true) it's pulled down under his chin: the face is open from the brows to
      the jaw and the fabric bunches in a roll round the chin and neck. */
-  skiGeo(down) {
-    return this.geo('ski3|' + (down ? 1 : 0), () => {
+  skiGeo(down, cap) {
+    return this.geo('ski4|' + (down ? 1 : 0) + (cap ? 'c' : ''), () => {
       // the hood over the skull, with the face window cut out of it
       const hood = new THREE.SphereGeometry(1, 56, 40).toNonIndexed(); hood.applyMatrix4(this.M(0, 0.06, -0.04, 0, 0, 0, 0.87, 0.98, 0.99));
       const P = hood.attributes.position.array, keep = [];
@@ -19311,8 +19311,11 @@ const Gear = {
         if (!win) for (let k = 0; k < 9; k++) keep.push(P[i + k]);
       }
       const H2 = new THREE.BufferGeometry(); H2.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); H2.computeVertexNormals();
-      const parts = [[H2, this.M()], [new THREE.CylinderGeometry(0.62, 0.7, 0.62, 18, 1, true), this.M(0, -0.9, 0.04)]];
-      if (!down) parts.push([new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, Math.PI * 0.57, Math.PI * 0.43), this.M(0, -0.2, 0.2, 0, 0, 0, 0.85, 0.89, 0.83)]);   // over the nose, mouth and jaw
+      // the hood over the skull only shows with the helmet off (it's bigger than the inside of a shell); with the helmet
+      // on, the face and neck part is what you see through the facemask and under the rim
+      if (cap) return this.merge([[H2, this.M()]]);
+      const parts = [[new THREE.CylinderGeometry(0.62, 0.7, 0.62, 18, 1, true), this.M(0, -0.9, 0.04)]];
+      if (!down) parts.push([new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, Math.PI * 0.515, Math.PI * 0.485), this.M(0, -0.2, 0.2, 0, 0, 0, 0.85, 0.89, 0.83)]);   // over the nose, cheeks, mouth and jaw, up to just under the eyes
       else parts.push([new THREE.TorusGeometry(0.66, 0.11, 8, 28), this.M(0, -0.9, 0.12, Math.PI / 2 + 0.3, 0, 0, 1.02, 1.1, 1)]);   // rolled down under the chin
       return this.merge(parts);
     });
@@ -19923,7 +19926,7 @@ const Gear = {
     if (skiM) add(this.skiGeo(skiDown), skiM, { parent: headG, detail: true, s: [fs[0] * 1.06, fs[1] * 1.02, 1.07] });   // sized to his face (and a touch over it) so the jaw and cheeks stay inside the cloth
     v.bare = [
       add(this.craniumGeo(), skin, { parent: headG }),
-      ...(skiM ? [] : [add(HB.top, hairMix, { parent: headG })]),
+      ...(skiM ? [add(this.skiGeo(skiDown, true), skiM, { parent: headG, s: [fs[0] * 1.06, fs[1] * 1.02, 1.07] })] : [add(HB.top, hairMix, { parent: headG })]),
     ];
     for (const b of v.bare) b.visible = false;
     if (C.ref) {
