@@ -1432,7 +1432,7 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-arrows button { background: none; border: 0; color: #fff; font-size: 18px; cursor: pointer; padding: 2px 6px; opacity: 0.85; } .mu-arrows button:hover { opacity: 1; transform: scale(1.15); }
 .mu-who { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 17vh, 150px) + 10px); display: flex; align-items: center; gap: 10px; }
 .mu-half.away .mu-who { justify-content: flex-end; padding-right: 6%; } .mu-half.home .mu-who { padding-left: 6%; }
-.mu-chalk { width: 100%; margin-top: 2px; padding: 12px 12px 10px; border-radius: 6px; color: #f3f0e6; text-align: left;
+.mu-chalk { box-sizing: border-box; width: calc(100% - 22px); max-width: 280px; margin: 2px auto 0; padding: 10px 11px 9px; overflow: hidden; position: relative; z-index: 3; flex: 0 1 auto; min-height: 0; border-radius: 6px; color: #f3f0e6; text-align: left;
   background: radial-gradient(120% 80% at 30% 20%, rgba(255,255,255,.07), transparent 60%), radial-gradient(90% 60% at 80% 90%, rgba(255,255,255,.05), transparent 60%), linear-gradient(180deg, #1f2a26, #18211e);
   border: 3px solid #5a4330; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5), inset 0 0 24px rgba(0,0,0,.45), 0 6px 18px rgba(0,0,0,.4); font-family: "Patrick Hand", "Comic Sans MS", cursive; }
 .mu-chalk, .mu-chalk * { text-shadow: 0 0 1px rgba(255,255,255,.55), 0 0 4px rgba(255,255,255,.12); }
@@ -1441,7 +1441,8 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-chalk .ck-b.p1 h5 { color: var(--ring-p1, #ff6b6b); } .mu-chalk .ck-b.p2 h5 { color: var(--ring-p2, #6fa8ff); }
 .mu-chalk ul { list-style: none; margin: 0; padding: 0; }
 .mu-chalk li { display: flex; gap: 8px; align-items: baseline; font-size: 16px; line-height: 1.25; }
-.mu-chalk .ck-k { flex: none; min-width: 64px; color: #ffe58a; border-bottom: 1.5px dashed rgba(255,229,138,.5); }
+.mu-chalk li { min-width: 0; } .mu-chalk .ck-d { min-width: 0; overflow-wrap: anywhere; }
+.mu-chalk .ck-k { flex: none; min-width: 58px; color: #ffe58a; border-bottom: 1.5px dashed rgba(255,229,138,.5); }
 .mu-chalk .ck-d { opacity: .92; }
 .mu-chalk .ck-n { margin: 8px 0 0; font-size: 14px; opacity: .7; }
 .mu-chalk .ck-doodle { width: 92px; height: 30px; color: rgba(243,240,230,.75); float: right; margin: -2px -2px 0 6px; }
