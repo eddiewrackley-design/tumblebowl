@@ -23277,6 +23277,16 @@ const Emblem = {
 };
 
 /* ---------------- the team selection screen ---------------- */
+/* team pickers go through the schools in alphabetical order (A to Z by school name, wrapping round) */
+const TeamOrder = {
+  list() { const n = COLLEGE_TEAMS.length; if (!this._l || this._l.length !== n) this._l = COLLEGE_TEAMS.map((_, i) => i).sort((a, b) => String(COLLEGE_TEAMS[a].school || COLLEGE_TEAMS[a].name).localeCompare(String(COLLEGE_TEAMS[b].school || COLLEGE_TEAMS[b].name))); return this._l; },
+  step(cur, d, skip) {
+    const L = this.list(), n = L.length; let k = L.indexOf(cur); if (k < 0) k = 0;
+    let i = L[(k + d + n) % n];
+    if (i === skip) i = L[(L.indexOf(i) + d + n) % n];
+    return i;
+  },
+};
 const TeamSelect = {
   el: null, step: 'mine', idx: 0, dir: 0,
   open(step) {
@@ -23308,10 +23318,8 @@ const TeamSelect = {
     if (used) { e.preventDefault(); e.stopPropagation(); }
   },
   move(d) {
-    const n = COLLEGE_TEAMS.length;
-    let i = (this.idx + d + n) % n;
-    // the opponent can't be the team you picked
-    if (this.step === 'opp' && i === Game.settings.myTeam) i = (i + d + n) % n;
+    // alphabetical; the opponent can't be the team you picked
+    const i = TeamOrder.step(this.idx, d, this.step === 'opp' ? Game.settings.myTeam : -1);
     this.idx = i; Sfx.click && Sfx.click();
     this.render(d);
   },
@@ -23390,7 +23398,7 @@ const TeamSelect = {
         <button class="ts-arrow" id="tsNext" aria-label="Next team">›</button>
       </div>
       ${this.prog ? this.program(def) : ''}
-      <div class="ts-dots">${COLLEGE_TEAMS.map((t, i) => `<i class="${i === this.idx ? 'on' : ''}${this.step === 'opp' && i === S.myTeam ? ' taken' : ''}" style="--c:${Emblem.hex(t.jersey)}"></i>`).join('')}</div>
+      <div class="ts-dots">${TeamOrder.list().map(i => [COLLEGE_TEAMS[i], i]).map(([t, i]) => `<i class="${i === this.idx ? 'on' : ''}${this.step === 'opp' && i === S.myTeam ? ' taken' : ''}" style="--c:${Emblem.hex(t.jersey)}"></i>`).join('')}</div>
       <div class="ts-bot"><button class="ghost" id="tsBack">Back</button><button class="go" id="tsPlay">${this.step === 'mine' ? 'Play' : 'Play · kick off'}</button></div>
     </div>`;
     $('tsProg').onclick = () => { this.prog = !this.prog; this.render(0); const b = $('tsProg'); if (b) b.focus(); };
@@ -23764,8 +23772,8 @@ const Matchup = {
   },
   /* turn through the schools on one side (never the one already on the other side) */
   turn(side, d) {
-    const S = this.S(), n = COLLEGE_TEAMS.length, mine = side === S.p1Side, other = mine ? S.oppTeam : S.myTeam;
-    let i = ((mine ? S.myTeam : S.oppTeam) + d + n) % n; if (i === other) i = (i + d + n) % n;
+    const S = this.S(), mine = side === S.p1Side, other = mine ? S.oppTeam : S.myTeam;
+    const i = TeamOrder.step(mine ? S.myTeam : S.oppTeam, d, other);   // alphabetical by school
     if (mine) S.myTeam = i; else S.oppTeam = i;
     this.spin[side === 'away' ? 0 : 1] = d; Game.saveSettings(); Sfx.click && Sfx.click(); this.render();
   },
