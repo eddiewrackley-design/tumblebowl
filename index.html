@@ -38031,20 +38031,30 @@ const UI = {
 const Diagram = {
   draw(c, id, side) {
     const g = c.getContext('2d'), W = c.width, H = c.height;
-    g.fillStyle = '#fffdf6'; g.fillRect(0, 0, W, H);   // a page of the playbook: ink on paper
-    g.strokeStyle = 'rgba(70,120,200,0.12)'; g.lineWidth = 1; for (let x = 0; x < W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    // a little football field printed on the playbook page: mowed stripes, white yard lines with numbers, hash marks
+    const losY0 = H * 0.72, yd = H / 34;
+    g.fillStyle = '#fffdf6'; g.fillRect(0, 0, W, H);
+    const fx = 8, fw = W - 16;
+    for (let d = -10, k = 0; d < 30; d += 5, k++) { g.fillStyle = k % 2 ? '#86b86f' : '#7aae63'; g.fillRect(fx, losY0 - (d + 5) * yd, fw, 5 * yd + 0.5); }
+    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.4;
+    for (let d = -10; d <= 30; d += 5) { const y = losY0 - d * yd; g.beginPath(); g.moveTo(fx, y); g.lineTo(fx + fw, y); g.stroke(); }
+    g.lineWidth = 1; for (let d = -10; d <= 30; d++) { const y = losY0 - d * yd; for (const hx of [W * 0.39, W * 0.61]) { g.beginPath(); g.moveTo(hx - 3, y); g.lineTo(hx + 3, y); g.stroke(); } g.beginPath(); g.moveTo(fx, y); g.lineTo(fx + 4, y); g.moveTo(fx + fw - 4, y); g.lineTo(fx + fw, y); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const [d, t] of [[-10, '20'], [0, '30'], [10, '40'], [20, '50']]) { const y = losY0 - d * yd; for (const x of [fx + 16, fx + fw - 16]) { g.save(); g.translate(x, y); g.rotate(x < W / 2 ? Math.PI / 2 : -Math.PI / 2); g.fillText(t, 0, 0); g.restore(); } }
+    g.strokeStyle = '#f4f1e6'; g.lineWidth = 3; g.strokeRect(fx, 0, fw, H);
+    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1; g.strokeRect(fx - 1.5, -1, fw + 3, H + 2);
     const losY = H * 0.72;
     const X = (lat) => W / 2 + lat * (W / 46), Y = (dn) => losY - dn * (H / 34);
-    g.strokeStyle = 'rgba(28,30,36,0.16)'; g.lineWidth = 1; g.setLineDash([6, 5]);
+    g.strokeStyle = 'rgba(0,0,0,0)'; g.lineWidth = 1; g.setLineDash([6, 5]);
     for (let d = -5; d <= 25; d += 5) { g.beginPath(); g.moveTo(0, Y(d)); g.lineTo(W, Y(d)); g.stroke(); } g.setLineDash([]);
-    g.strokeStyle = '#2a5fb8'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(4, losY + 0.5); g.quadraticCurveTo(W / 2, losY - 1.2, W - 4, losY + 0.8); g.stroke();
+    g.strokeStyle = '#1f55c4'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(8, losY); g.lineTo(W - 8, losY); g.stroke();   // the line of scrimmage
     const one = typeof PARK_ROUTES !== 'undefined' ? PARK_ROUTES.find(p => p.id === id) : null;   // a 1v1 route card: just the QB and the receiver
     const call = one ? { ...one, routes: { X: one.routes.X } } : PLAYBOOK.find(p => p.id === id);
     const formation = FORMS[(call && call.form) || 'gun'];
     const INK = { '#f2d21b': '#1c1e24', '#eef1ea': '#1c1e24', 'rgba(238,241,234,0.35)': 'rgba(28,30,36,0.3)', 'rgba(238,241,234,0.5)': 'rgba(28,30,36,0.45)', '#ff9c4a': '#c0221b', '#ff6a5f': '#c0221b', '#e5322d': '#c0221b', 'rgba(229,50,45,0.85)': 'rgba(192,34,27,0.85)', '#62d3ff': '#2a5fb8', 'rgba(98,211,255,0.8)': 'rgba(42,95,184,0.8)', 'rgba(98,211,255,0.9)': 'rgba(42,95,184,0.9)', 'rgba(242,210,27,0.6)': 'rgba(28,30,36,0.6)', 'rgba(98,211,255,0.25)': 'rgba(70,140,255,0.2)', 'rgba(242,210,27,0.22)': 'rgba(255,214,0,0.38)' };
     const ink = (c) => INK[c] || c;
     // players drawn like a coach draws them: O's in marker (the QB filled in)
-    const O = (x, y, col) => { const c = ink(col || '#eef1ea'); g.fillStyle = col === '#f2d21b' ? c : '#fffdf6'; g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5, 0, 6.283); g.fill(); g.stroke(); };
+    const O = (x, y, col) => { const c = ink(col || '#eef1ea'); g.fillStyle = col === '#f2d21b' ? c : '#ffffff'; g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5, 0, 6.283); g.fill(); g.stroke(); };
     const arrow = (pts, col0, dash) => {
       const col = ink(col0); g.strokeStyle = col; g.lineWidth = 2.2; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash(dash ? [5, 4] : []); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.setLineDash([]);
       const [a, b] = [pts[pts.length - 2], pts[pts.length - 1]]; const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
