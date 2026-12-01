@@ -3607,6 +3607,7 @@ class Player {
           break;
         }
         case 'celebrate': {
+          if (a.data && a.data.td) break;   // the scorer: no arms thrown straight up the instant he crosses
           const b = Math.abs(Math.sin(a.t * 7));
           L.copy(jt[J.LS]).addScaledVector(UP, 0.55 + b * 0.06).addScaledVector(r, -0.15);
           R.copy(jt[J.RS]).addScaledVector(UP, 0.55 + b * 0.06).addScaledVector(r, 0.15);
@@ -9790,7 +9791,7 @@ class Match {
     // the kicking team can't turn a field goal or try into a touchdown drive
     if (play.kind === 'fg' && team === play.kickTeam) return this.deadAt(team, p.pos.x, 'td');
     this.endPlayCommon(true);
-    p.startAct('celebrate', 3.5);
+    p.startAct('celebrate', 3.5, { td: true });   // (no instant arms-up: he runs it out with the ball; his celebration comes after)
     play.holdDead = 4.2;
     play.highlights.push({ t: this.w.time, kind: 'td' });
     play.td = { team, p };
@@ -12066,7 +12067,8 @@ const CelebAnim = {
       // the row behind him: arms crossed, a fist held high, pointing at the camera, a hunched flex
       case 'ez_mate': {
         const v = a.data.pose;
-        if (v === 0) { TL.copy(chest).addScaledVector(f, 0.19 * H).addScaledVector(r, 0.12 * H); TR.copy(chest).addScaledVector(f, 0.21 * H).addScaledVector(r, -0.12 * H).addScaledVector(UP, -0.04 * H); }
+        // arms crossed: the forearms folded across in front of the chest (clear of it), one over the other
+        if (v === 0) { TL.copy(chest).addScaledVector(f, 0.34 * H).addScaledVector(r, 0.15 * H).addScaledVector(UP, 0.02 * H); TR.copy(chest).addScaledVector(f, 0.38 * H).addScaledVector(r, -0.15 * H).addScaledVector(UP, -0.03 * H); }
         else if (v === 1) { arm(true, 0.1, 0.58, 0.06, TR); arm(false, 0.06, 0.36, 0.3, TL); }
         else if (v === 2) { arm(true, 0.58, 0.08, 0.04, TR); hip(false, TL); }
         else { arm(false, 0.08, 0.12, 0.34, TL); arm(true, 0.08, 0.12, 0.34, TR); }
@@ -12159,6 +12161,7 @@ const CelebAnim = {
       } else {
         if (d.at == null) d.at = t;
         if (d.group && d.group.camReady && d.group.readyAt == null) d.group.readyAt = t;   // (act clocks are shared: they all started together)
+        if (d.group && d.group.readyAt != null && t > d.group.readyAt + 2.4) a.dur = Math.min(a.dur, t);   // a short pose, then they're done
         if (d.group && !d.group.camReady) p.fx.hop = 0.04 * Math.abs(Math.sin(t * 6 + p.id));
         if (dd > 0.15) p.desired.subVectors(want, p.pos).setY(0).multiplyScalar(1.2);
         p.faceDir = d.face;
@@ -12786,7 +12789,7 @@ const Celeb = {
       q.celebCtl = (pp, dt) => CelebAnim.drive(pp, dt);
       mates.push(q);
     });
-    const dur = Math.min(10, far / 7.2 + 1.2) + 2.6 + 3.4;   // run in, the cameraman comes out, then the pose
+    const dur = Math.min(7, far / 7.2 + 1) + 2 + 2.4;   // at most: run in, the cameraman comes out, the pose (it ends 2.4 s into the pose)
     for (const q of mates) q.act.dur = dur;
     return dur;
   },
@@ -14307,7 +14310,7 @@ Object.assign(Gfx, {
       this.tvLive = mine && g.camReady ? F : (this.tvLive === F ? null : this.tvLive);
     }
     // no cameraman reachable (knocked over, odd spot): don't hold the celebration hostage
-    if (g && !g.camReady && Gfx.clock - g.t0 > 6) g.camReady = true;
+    if (g && !g.camReady && Gfx.clock - g.t0 > 4) g.camReady = true;
   },
   /* the toss coin: heads shows the league mark, tails a football */
   buildCoin() {
@@ -17279,6 +17282,17 @@ const SideReal = {
     for (const p of match.all) if (used[p.team]) used[p.team].add(p.num);
     let i = 0;
     for (const F of S.figs) {
+      if (F.kind === 'ref' && Game.looks[0]) {
+        // an official: a real body in the black-and-white stripes, black slacks, a cap
+        const p = new Player(0, 'LB', 0, {});
+        p.slot = 'RF' + (i++); p.sideline = true; p.isRef = true;
+        if (typeof Looks !== 'undefined' && Looks.apply) Looks.apply(p, `ref|${F.role}|${Math.random()}`, null, null);
+        p.outfitOv = 'coach'; p.casualOv = { shirt: 0xf4f4f0, trim: 0x111214, shorts: 0x111214, stripes: true, ref: true, capColor: F.role === 'R' ? 0xf4f4f0 : 0x111214 };
+        Gfx.makeView(p, Gear.resolve(Game.looks[0], p, false));
+        p.place(F.hx, F.hz, 0);
+        F.real = p; this.list.push(p);
+        continue;
+      }
       if ((F.kind !== 'player' && F.kind !== 'coach') || !Game.looks[F.team]) continue;
       if (F.kind === 'coach') {
         // a coach: a real body in the staff polo (team color), slacks, whistle, headset; the play sheet in hand
@@ -17305,6 +17319,50 @@ const SideReal = {
       F.real = p; this.list.push(p);
     }
   },
+  /* an official's signals, with his real arms: touchdown (both straight up), first down (pointing the way the
+     offense is going), incomplete (arms swinging across in front), safety (palms together over his head) */
+  signal(p, F) {
+    const k = F.arms; if (!k || k === 'down') return;
+    const jt = p.joints, H = p.H || 1, t = (this._t = (this._t || 0) + 1 / 60);
+    const f = new V3(F.face.x, 0, F.face.z).normalize(), r = new V3(-f.z, 0, f.x);
+    const set = (hand, elbow, sh, to) => { jt[hand].copy(to); jt[elbow].copy(jt[sh]).lerp(to, 0.5); };
+    if (k === 'td' || k === 'kick') { set(J.LHA, J.LE, J.LS, jt[J.LS].clone().addScaledVector(UP, 0.62 * H).addScaledVector(r, -0.04)); set(J.RHA, J.RE, J.RS, jt[J.RS].clone().addScaledVector(UP, 0.62 * H).addScaledVector(r, 0.04)); }
+    else if (k === 'safety') { const top = jt[J.HEAD].clone().addScaledVector(UP, 0.38 * H); set(J.LHA, J.LE, J.LS, top.clone().addScaledVector(r, -0.02)); set(J.RHA, J.RE, J.RS, top.clone().addScaledVector(r, 0.02)); }
+    else if (k === 'first' || k === 'pen') {
+      const dir = new V3(F.sigAdv || 1, 0, 0), useR = dir.dot(r) >= 0, sh = useR ? J.RS : J.LS;
+      set(useR ? J.RHA : J.LHA, useR ? J.RE : J.LE, sh, jt[sh].clone().addScaledVector(dir, 0.62 * H).addScaledVector(UP, 0.03));
+    } else if (k === 'incomplete') {
+      const q = Math.sin(t * 7) * 0.26 * H, c = jt[J.NECK].clone().addScaledVector(UP, -0.28 * H).addScaledVector(f, 0.32 * H);
+      set(J.LHA, J.LE, J.LS, c.clone().addScaledVector(r, -0.1 - q)); set(J.RHA, J.RE, J.RS, c.clone().addScaledVector(r, 0.1 + q));
+    }
+  },
+  /* sitting on the bench for real: seat on the seat (top at 0.49 m), thighs along it, shins down to the turf, the
+     upper body carried down with the hips; hands on the knees or in the lap */
+  seat(p, F) {
+    const jt = p.joints, s = Math.sign(F.hz) || 1, f = new V3(F.face.x, 0, F.face.z).normalize(), r = new V3(-f.z, 0, f.x);
+    const thigh = jt[J.LHIP].distanceTo(jt[J.LK]), shin = jt[J.LK].distanceTo(jt[J.LF]);
+    const seatY = 0.49, cz = s * SIDE.bench, base = new V3(F.hx + F.ox, 0, cz).addScaledVector(f, -0.04);
+    const pel = base.clone().setY(seatY + 0.11 * (p.H || 1)), d = pel.clone().sub(jt[J.PEL]);
+    // the upper body rides down with the pelvis
+    for (const k of [J.HEAD, J.NECK, J.LS, J.RS, J.LE, J.RE, J.LHA, J.RHA]) jt[k].add(d);
+    jt[J.PEL].copy(pel);
+    const hw = Math.max(0.08, jt[J.LHIP].distanceTo(jt[J.RHIP]) / 2);
+    for (const [hip, knee, foot, sd] of [[J.LHIP, J.LK, J.LF, -1], [J.RHIP, J.RK, J.RF, 1]]) {
+      const h0 = pel.clone().addScaledVector(r, sd * hw * 1.05).setY(seatY + 0.09);
+      jt[hip].copy(h0);
+      // thigh along the seat, a touch downhill to the knee; the shin drops to the turf a little in front
+      const kn = h0.clone().addScaledVector(f, thigh * 0.97).addScaledVector(r, sd * 0.04); kn.y = seatY + 0.06;
+      jt[knee].copy(kn);
+      const fwd = Math.sqrt(Math.max(0, shin * shin - (kn.y - 0.07) ** 2));
+      jt[foot].copy(kn).addScaledVector(f, Math.min(fwd, 0.18)).setY(0.07);
+    }
+    if (!(F.react && Gfx.side && Gfx.side.t < F.react.until) && F.cheer <= 0.4) {
+      if (F.arms === 'lap') { const m = jt[J.LK].clone().add(jt[J.RK]).multiplyScalar(0.5).lerp(pel, 0.45); jt[J.LHA].copy(m).addScaledVector(r, -0.06).setY(seatY + 0.16); jt[J.RHA].copy(m).addScaledVector(r, 0.06).setY(seatY + 0.17); }
+      else { jt[J.LHA].copy(jt[J.LK]).addScaledVector(UP, 0.06); jt[J.RHA].copy(jt[J.RK]).addScaledVector(UP, 0.06); }
+      // the elbows between the shoulders and the hands, bowed out a little
+      jt[J.LE].copy(jt[J.LS]).lerp(jt[J.LHA], 0.5).addScaledVector(r, -0.07); jt[J.RE].copy(jt[J.RS]).lerp(jt[J.RHA], 0.5).addScaledVector(r, 0.07);
+    }
+  },
   /* one figure's body this frame. Returns true when the real body was posed (no blocky figure needed) */
   pose(F, dt, S) {
     const p = F.real; if (!p) return false;
@@ -17312,11 +17370,12 @@ const SideReal = {
     const t = S.t + F.seed * 10, w = Game.world;
     const yaw = Math.atan2(F.face.x, F.face.z) + F.yaw;
     let h = Math.atan2(Math.cos(yaw), Math.sin(yaw));
-    // most of them turn to follow the ball (some more than others)
-    if (w && w.ball && F.pose !== 'sit') { const b = w.ball.pos, bh = Math.atan2(b.z - F.hz, b.x - F.hx); h += wrapAng(bh - h) * (0.25 + 0.55 * F.seed); }
+    // most of them turn to follow the ball (some more than others); an official already faces where he should
+    if (w && w.ball && F.pose !== 'sit' && F.kind !== 'ref') { const b = w.ball.pos, bh = Math.atan2(b.z - F.hz, b.x - F.hx); h += wrapAng(bh - h) * (0.25 + 0.55 * F.seed); }
     const wantH = h;
     p.heading = F._h == null ? wantH : F._h + wrapAng(wantH - F._h) * Math.min(1, dt * 2.2); F._h = p.heading;
-    p.pos.set(F.hx + F.ox, 0, F.hz + F.oz); p.vel.set(0, 0, 0); p.y = 0; p.state = 'up';
+    p.pos.set(F.hx + F.ox, 0, F.hz + F.oz); p.y = 0; p.state = 'up';
+    if (F.kind === 'ref') p.vel.set(F.vx || 0, 0, F.vz || 0); else p.vel.set(0, 0, 0);   // an official runs with the play
     const fx = p.fx;
     fx.sitBack = 0; fx.leanS = 0; fx.leanF = 0; fx.crouch = 0; fx.twist = 0; fx.cadence = 1; fx.amp = 1; fx.arms = null; fx.plant = null; fx.hop = 0; fx.nod = 0; fx.look = 0;
     const cheer = F.react && S.t < F.react.until ? 1 : F.cheer;
@@ -17334,6 +17393,8 @@ const SideReal = {
       fx.twist = 0.08 * Math.sin(t * 0.23 + F.seed * 4);
     }
     p.computePose(w ? w.ball : null, dt);
+    if (F.pose === 'sit' && !F.fall) this.seat(p, F);
+    if (F.kind === 'ref' && !F.fall) this.signal(p, F);
     // knocked over by a player running out of bounds: tip the whole body over about the feet
     if (F.fall) {
       const T = Gfx.fallTilt(F), q = F.tq, P0 = p.pos;
@@ -19112,6 +19173,23 @@ const Gear = {
      a little narrower at the waist (0.9) than at the chest (1) */
   TORSO_N: 2.45,
   torsoR(yl) { const u = clamp(yl + 0.5, 0, 1); return (0.87 + 0.13 * smooth(u)) * (1 - 0.24 * smooth(clamp((yl - 0.18) / 0.32, 0, 1))); },   // a gentle V: lats wider than the waist   // tucks in under the pads at the top
+  /* the officials' striped shirt: the torso with texture coordinates around it, and the stripes */
+  torsoGeoUV() {
+    return this.geo('torso6uv', () => {
+      const g = this.torsoGeo().clone(), P = g.attributes.position, n = P.count, uv = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) { const x = P.getX(i), z = P.getZ(i); uv[i * 2] = (Math.atan2(z, x) / (Math.PI * 2) + 1) % 1; uv[i * 2 + 1] = P.getY(i) + 0.5; }
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      return g;
+    });
+  },
+  stripeMat() {
+    if (this._stripeMat) return this._stripeMat;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 4; const x = c.getContext('2d');
+    x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, 256, 4);
+    x.fillStyle = '#111214'; for (let k = 0; k < 16; k++) x.fillRect(k * 16 + 8, 0, 8, 4);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.NearestFilter;
+    return (this._stripeMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
+  },
   torsoGeo() {
     return this.geo('torso6', () => {
       const S = 48, R = 14, pos = [], idx = [], n = this.TORSO_N;
@@ -19283,6 +19361,7 @@ const Gear = {
     v.outfit = outfit; v.noHelmet = noPads;
     const jersey0 = this.mat(g.jersey.color, 'mesh'), trim = this.mat(g.jersey.trim, 'cloth');
     const shirtM = outfit === 'shirt' || outfit === 'coach' ? this.mat(C.shirt != null ? C.shirt : g.jersey.color, 'cloth') : null;
+    const stripeM = C.stripes ? this.stripeMat() : null;   // an official's shirt
     const jersey = outfit === 'skins' ? skin : shirtM || jersey0;
     const tank = outfit === 'shirt' && C.style === 'tank';
     const pants = this.mat(noPads ? (C.shorts != null ? C.shorts : outfit === 'coach' ? 0x2a2e35 : g.pants.color) : g.pants.color, 'cloth');
@@ -19294,7 +19373,7 @@ const Gear = {
     const shK = (LK.shoulder || 1) * W, chK = (LK.chest || 1) * W * Math.sqrt(fat), waK = (LK.waist || 1) * W * fat;
     const armK = (LK.arm || 1) * W, thK = (LK.thigh || 1) * W * Math.sqrt(fat), caK = (LK.calf || 1) * W, nkK = LK.neck || 1;
     const fit = { tight: 0.97, loose: 1.06 }[g.acc.fit || LK.fit] || 1, padK = ({ small: 0.9, big: 1.12 }[g.acc.pads || LK.pads] || 1) * (noPads ? 0.84 : 1);   // no pads: the yoke shrinks to his own shoulders
-    v.torso = add(this.torsoGeo(), jersey, { shadow: true, s: [0.235 * H * fit * (shK * 0.6 + waK * 0.4), 1, 0.15 * H * fit * chK] });
+    v.torso = add(stripeM ? this.torsoGeoUV() : this.torsoGeo(), stripeM || jersey, { shadow: true, s: [0.235 * H * fit * (shK * 0.6 + waK * 0.4), 1, 0.15 * H * fit * chK] });
     v.pelvis = add(this.pelvisGeo(), pants, { shadow: true, s: [0.172 * H * waK, 0.2 * H, 0.118 * H * waK] });
     v.pads = add(this.padsGeo(), jersey, { shadow: true, s: [H * padK * shK, H * padK, H * padK * Math.sqrt(chK)] });
     v.collar = outfit === 'pads' || outfit === 'coach' ? add(this.collarPatchGeo(), this.collarMat(outfit === 'coach' ? (C.trim != null ? C.trim : WHITE) : g.jersey.trim), { s: [H * padK * shK, H * padK, H * padK * Math.sqrt(chK)], detail: true }) : null;   // the V-neck, printed on the jersey over the pads (a coach: his polo's placket)
@@ -19405,7 +19484,7 @@ const Gear = {
     // a coach: whistle on a cord, clipboard in his left hand, headset (added with the head below)
     v.whistle = outfit === 'coach' ? add(G.box, this.mat(0xc9ced4, 'metallic'), { s: [0.03 * H, 0.018 * H, 0.05 * H], detail: true }) : null;
     v.cord = outfit === 'coach' ? [-1, 1].map(sd => { const m = add(G.box, this.mat(C.trim != null ? C.trim : 0x15171a, 'cloth'), { s: [0.006 * H, 0.17 * H, 0.006 * H], detail: true }); m.userData.sd = sd; return m; }) : null;
-    v.clip = outfit === 'coach' ? [add(G.box, this.mat(0x7a5a3a, 'cloth'), { s: [0.17 * H, 0.012 * H, 0.23 * H] }), add(G.box, this.mat(0xf2f2ee, 'cloth'), { s: [0.15 * H, 0.013 * H, 0.19 * H], detail: true })] : null;
+    v.clip = outfit === 'coach' && !C.ref ? [add(G.box, this.mat(0x7a5a3a, 'cloth'), { s: [0.17 * H, 0.012 * H, 0.23 * H] }), add(G.box, this.mat(0xf2f2ee, 'cloth'), { s: [0.15 * H, 0.013 * H, 0.19 * H], detail: true })] : null;
     v.towel = g.acc.towel ? add(G.box, this.mat(g.acc.towelColor != null ? g.acc.towelColor : WHITE, 'cloth'), { s: [0.075 * H, 0.2 * H, 0.008], detail: true }) : null;
     // helmet: everything inside is in head units, scaled by head size
     const hs = 0.145 * H, hg = v.helmet = new THREE.Group();
@@ -19481,7 +19560,11 @@ const Gear = {
       add(HB.top, hairMix, { parent: headG }),
     ];
     for (const b of v.bare) b.visible = false;
-    if (outfit === 'coach') {
+    if (C.ref) {
+      // an official's cap: white for the referee, black for the rest
+      const cm = this.mat(C.capColor != null ? C.capColor : 0x111214, 'cloth');
+      add(this.geo('refCap', () => this.merge([[new THREE.SphereGeometry(1.06, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), this.M(0, 0.14, -0.04)], [new THREE.CylinderGeometry(0.62, 0.66, 0.06, 16, 1, false, -Math.PI / 2, Math.PI), this.M(0, 0.42, 0.62, 0.12, 0, 0, 1, 1, 0.9)]])), cm, { parent: headG });
+    } else if (outfit === 'coach') {
       // the headset: a band over the top, an ear cup each side, a boom mic to the corner of his mouth
       const hm = this.mat(0x15171a, 'rubber');
       add(this.geo('hsBand', () => this.merge([[new THREE.TorusGeometry(1.0, 0.07, 6, 24, Math.PI), this.M(0, 0.12, -0.05)]])), hm, { parent: headG });
