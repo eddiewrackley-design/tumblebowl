@@ -1473,6 +1473,16 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-mid::after { right: -10px; clip-path: polygon(0 0, 60% 0, 75% 8%, 35% 16%, 80% 24%, 40% 32%, 85% 40%, 30% 48%, 75% 56%, 45% 64%, 90% 72%, 40% 80%, 80% 88%, 30% 94%, 70% 100%, 0 100%); }
 .mu-swap { background: #f2f2ee; color: #111; border: 0; font: 900 15px/1 "Barlow Semi Condensed", Arial, sans-serif; letter-spacing: 0.1em; padding: 9px 14px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .mu-swap kbd { background: #111; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+.rival-badge { width: clamp(132px, 13vw, 188px); aspect-ratio: 200 / 230; filter: drop-shadow(0 10px 18px rgba(0,0,0,.6)); animation: rbIn .55s cubic-bezier(.2,1.5,.4,1) both; }
+.rival-badge svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.rival-badge .rb-shine { animation: rbShine 3.2s ease-in-out .6s infinite; }
+.rival-badge .rb-icon { transform-box: fill-box; transform-origin: center; animation: rbIcon .5s cubic-bezier(.2,1.7,.4,1) .25s both; }
+.rival-badge .rb-rib { transform-box: fill-box; transform-origin: center; animation: rbRib .45s ease-out .4s both; }
+@keyframes rbIn { 0% { transform: scale(1.8) rotate(-6deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes rbShine { 0%, 55% { transform: skewX(-18deg) translateX(0); } 100% { transform: skewX(-18deg) translateX(420px); } }
+@keyframes rbIcon { from { transform: scale(0) rotate(-30deg); } }
+@keyframes rbRib { from { transform: scaleX(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rival-badge, .rival-badge * { animation: none !important; } }
 .mu-badge { width: clamp(120px, 12vw, 170px); aspect-ratio: 1 / 1.12; background: linear-gradient(160deg, #23272e, #0b0d10); border: 4px solid #f2f2ee; clip-path: polygon(50% 0, 100% 14%, 100% 62%, 50% 100%, 0 62%, 0 14%); display: grid; place-content: center; text-align: center; }
 .mu-badge b, .mu-badge span { font: 900 clamp(24px, 2.4vw, 34px)/0.95 "Big Shoulders Display", Impact, sans-serif; } .mu-badge span { color: #f5c518; }
 .mu-title { font-size: 14px; text-align: center; opacity: 0.85; max-width: 100%; }
@@ -18730,6 +18740,9 @@ const Gear = {
     // the scanned SpeedFlex has a deeper face opening: its shield sits lower and further forward, behind the top bar
     // the scanned SpeedFlex: a full shield built to sit just behind its facemask, following the top bar and the
     // second bar (so no bar passes through it), as wide as the side bars, with a small mounting tab at each top corner
+    // the SpeedFlex wears the F7's own eye shield (and the F7's cam locks), refitted to its facemask: brought back
+    // behind the top bar, its bottom edge down to the second bar, as wide as the side bars
+    if (model === 'speedflex' && this.glbReady() && this.glbReady('f7') && this.glbGeo('visor', 'f7')) return this.geo('visor|sf-f7', () => this.glbGeo('visor', 'f7').clone().applyMatrix4(this.f7ToSF()));
     if (model === 'speedflex' && this.glbReady()) return this.geo('visor|sf5', () => {
       const A = [0, 0.26, 0.45, 0.66, 0.8, 0.92], TOP = [1.16, 1.15, 1.154, 1.148, 1.10, 1.07], BOT = [1.23, 1.19, 1.16, 1.03, 0.97, 0.95];
       const at = (T, th) => { th = Math.abs(th); for (let i = 1; i < A.length; i++) if (th <= A[i]) { const k = (th - A[i - 1]) / (A[i] - A[i - 1]); return T[i - 1] + (T[i] - T[i - 1]) * k; } return T[T.length - 1]; };
@@ -18749,23 +18762,12 @@ const Gear = {
     });
     return this.geo('visor2', () => { const g = new THREE.CylinderGeometry(1.05, 1.07, 0.55, 22, 1, true, -0.85, 1.7); g.translate(0, -0.12, 0.02); return g; });
   },
-  /* the eye shield's cam locks: the same grey clips the facemask is held on with, one at each top corner of the
-     shield where its tab meets the top bar (the F7 also keeps its own lower pair) */
-  visorCamGeo(model) {
-    const at = model === 'f7' ? { th: 0.86, y: 0.06, r: 1.12 } : { th: 0.86, y: -0.005, r: 1.085 };
-    return this.geo('visorcam|' + model, () => {
-      const parts = [];
-      const box = new THREE.BoxGeometry(1, 1, 1), screw = new THREE.CylinderGeometry(1, 1, 1, 12);
-      for (const sg of [-1, 1]) {
-        const th = sg * at.th, x = Math.sin(th) * at.r, z = Math.cos(th) * at.r;
-        // a rounded block clamped over the bar and the tab, and the round lock on its face
-        parts.push([box, this.M(x, at.y, z, 0, th, 0, 0.13, 0.17, 0.075)]);
-        parts.push([box, this.M(x, at.y + 0.075, z, 0, th, 0, 0.11, 0.03, 0.065)]);
-        const ox = Math.sin(th) * 0.045, oz = Math.cos(th) * 0.045;
-        parts.push([screw, this.M(x + ox, at.y, z + oz, Math.PI / 2, 0, -th, 0.032, 0.02, 0.032)]);   // its axis pointing straight out
-      }
-      return this.merge(parts);
-    });
+  /* F7 eye-shield space → SpeedFlex: F7 shield spans y −0.72…0.19 with its front at z 1.26; the SpeedFlex opening runs
+     from its top bar (y 0) to its second bar (y −0.72), the bars' front at z ≈ 1.16–1.23 */
+  f7ToSF() {
+    const sy = 0.81;
+    // y' = (y − 0.19)·0.81 + 0.045, x' = 0.98·x, z' = z − 0.135
+    return new THREE.Matrix4().makeTranslation(0, 0.045, -0.135).multiply(new THREE.Matrix4().makeScale(0.98, sy, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -0.19, 0));
   },
   craniumGeo() { return this.geo('cranium', () => this.merge([[new THREE.SphereGeometry(1, 16, 12), this.M(0, 0.1, -0.06, 0, 0, 0, 0.84, 0.92, 0.96)], [new THREE.SphereGeometry(1, 8, 6), this.M(0.8, -0.12, -0.08, 0, 0, 0, 0.1, 0.2, 0.14)], [new THREE.SphereGeometry(1, 8, 6), this.M(-0.8, -0.12, -0.08, 0, 0, 0, 0.1, 0.2, 0.14)]])); },
   /* short hair: a cap over the top and back of the cranium */
@@ -19402,7 +19404,8 @@ const Gear = {
     }
     if (g.helmet.visor !== 'none') {
       add(this.visorGeo(g.helmet.model), this.visorMat(g.helmet.visor), { parent: hg, detail: true });
-      if ((g.helmet.model === 'speedflex' || g.helmet.model === 'f7') && this.glbReady(g.helmet.model)) add(this.visorCamGeo(g.helmet.model), this.mat(0x9aa1a9, 'hardware'), { parent: hg, detail: true });
+      // the SpeedFlex's shield comes with the F7's cam locks, refitted the same way
+      if (g.helmet.model === 'speedflex' && this.glbReady() && this.glbReady('f7') && this.glbGeo('cam', 'f7')) add(this.geo('cam|sf-f7', () => this.glbGeo('cam', 'f7').clone().applyMatrix4(this.f7ToSF())), this.mat(0x9aa1a9, 'hardware'), { parent: hg, detail: true });
     }
     v.mouth = null;
     if (g.acc.mouth !== 'none') {
@@ -23318,6 +23321,65 @@ const TeamSelect = {
    two players; SWAP (Tab) trades sides. A red head is Player 1, blue Player 2, grey the CPU. Enter (Player 1)
    and Shift (Player 2) open a panel beside your team for uniforms and readying up; then the game options.
    ============================================================ */
+
+/* ---------------- the rivalry badge (Quick Match) ----------------
+   A shield split down the middle in both schools' colors, the rivalry's trophy drawn in gold in the middle (the Bay
+   Axe gets an axe, the Emerald Sword a sword, a bell, a lantern, a torch...), its name on a ribbon and the year it
+   started; a rivalry without a trophy gets crossed flames. It slams in and a shine runs across it. */
+const RivalBadge = {
+  icon(name) {
+    const n = (name || '').toLowerCase(), G = 'fill="url(#rbGold)" stroke="#3a2a06" stroke-width="2.2" stroke-linejoin="round"';
+    if (/axe/.test(n)) return `<g transform="rotate(-32 60 60)"><rect x="56" y="18" width="8" height="86" rx="3" fill="#8a5a2b" stroke="#3a2306" stroke-width="2"/><rect x="56" y="70" width="8" height="5" fill="#5d3a18"/><rect x="56" y="82" width="8" height="5" fill="#5d3a18"/><path ${G} d="M60 20 C 82 12, 96 22, 98 44 C 88 40, 76 42, 64 46 Z"/>${/cascade|double/.test(n) ? `<path ${G} d="M60 20 C 38 12, 24 22, 22 44 C 32 40, 44 42, 56 46 Z"/>` : ''}<path d="M90 26 C 94 32, 96 38, 96 42" stroke="#fff6c8" stroke-width="2" fill="none" opacity=".8"/></g>`;
+    if (/sword|saber/.test(n)) return `<g transform="rotate(-40 60 60)"><path ${G} d="M57 10 L63 10 L64 78 L56 78 Z"/><path d="M60 12 L60 76" stroke="#fff6c8" stroke-width="1.5" opacity=".8"/><rect x="40" y="76" width="40" height="7" rx="3" ${G}/><rect x="56" y="83" width="8" height="20" rx="2" fill="#5d3a18" stroke="#2a1806" stroke-width="2"/><circle cx="60" cy="107" r="5" ${G}/><circle cx="60" cy="79.5" r="4" fill="#1fb36b" stroke="#0b4a2a" stroke-width="1.5"/></g>`;
+    if (/bell/.test(n)) return `<g><path d="M60 14 v8" stroke="#3a2a06" stroke-width="4"/><path ${G} d="M60 22 C 40 22, 38 44, 36 64 C 34 78, 26 82, 24 88 L96 88 C 94 82, 86 78, 84 64 C 82 44, 80 22, 60 22 Z"/><circle cx="60" cy="94" r="7" ${G}/><path d="M48 36 C 44 48, 44 60, 42 72" stroke="#fff6c8" stroke-width="3" fill="none" opacity=".7"/><rect x="28" y="80" width="64" height="4" fill="#3a2a06" opacity=".35"/></g>`;
+    if (/lantern/.test(n)) return `<g><path d="M48 22 C 48 10, 72 10, 72 22" fill="none" stroke="#3a2a06" stroke-width="3"/><rect x="42" y="22" width="36" height="8" rx="2" ${G}/><rect x="44" y="30" width="32" height="50" rx="4" fill="#ffd36b" stroke="#3a2a06" stroke-width="2.2"/><path d="M60 42 C 54 52, 56 62, 60 66 C 64 62, 66 52, 60 42 Z" fill="#ff7a1a"/><path d="M44 46 H76 M44 64 H76 M52 30 V80 M68 30 V80" stroke="#3a2a06" stroke-width="2.4"/><rect x="40" y="80" width="40" height="10" rx="3" ${G}/></g>`;
+    if (/torch/.test(n)) return `<g><path d="M60 16 C 46 32, 48 46, 60 52 C 72 46, 74 32, 60 16 Z" fill="#ff7a1a" stroke="#7a2a06" stroke-width="2"/><path d="M60 28 C 54 38, 56 46, 60 48 C 64 46, 66 38, 60 28 Z" fill="#ffd36b"/><path ${G} d="M44 52 H76 L70 64 H50 Z"/><path ${G} d="M52 64 H68 L64 104 H56 Z"/></g>`;
+    if (/cup/.test(n)) return `<g><path ${G} d="M36 20 H84 C 84 52, 74 64, 60 66 C 46 64, 36 52, 36 20 Z"/><path d="M36 28 C 22 28, 22 48, 40 50 M84 28 C 98 28, 98 48, 80 50" fill="none" stroke="#3a2a06" stroke-width="3.5"/><rect x="56" y="66" width="8" height="16" ${G}/><rect x="42" y="82" width="36" height="8" rx="2" ${G}/><rect x="36" y="90" width="48" height="10" rx="2" fill="#5d3a18" stroke="#2a1806" stroke-width="2"/><path d="M46 26 C 46 40, 50 50, 56 56" stroke="#fff6c8" stroke-width="3" fill="none" opacity=".7"/></g>`;
+    if (/spur/.test(n)) return `<g><path ${G} d="M22 54 C 22 80, 60 86, 72 66 L64 62 C 56 74, 32 72, 30 54 Z"/><path d="M72 66 L84 60" stroke="#3a2a06" stroke-width="5"/>${Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4, x = 92 + Math.cos(a) * 14, y = 56 + Math.sin(a) * 14; return `<path d="M92 56 L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#3a2a06" stroke-width="6" stroke-linecap="round"/><path d="M92 56 L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#f2c418" stroke-width="3" stroke-linecap="round"/>`; }).join('')}<circle cx="92" cy="56" r="5" ${G}/></g>`;
+    if (/shell/.test(n)) return `<g><path ${G} d="M60 98 C 30 92, 18 62, 30 36 C 40 18, 66 14, 82 26 C 96 38, 94 62, 82 72 C 74 80, 66 76, 66 68"/><path d="M60 98 C 54 76, 46 58, 34 40 M60 98 C 60 76, 58 50, 52 24 M60 98 C 66 76, 72 56, 78 34" stroke="#3a2a06" stroke-width="2" fill="none" opacity=".6"/></g>`;
+    if (/anchor/.test(n)) return `<g><circle cx="60" cy="22" r="8" fill="none" stroke="#3a2a06" stroke-width="7"/><circle cx="60" cy="22" r="8" fill="none" stroke="#f2c418" stroke-width="3.5"/><rect x="56" y="30" width="8" height="62" ${G}/><rect x="42" y="38" width="36" height="7" rx="3" ${G}/><path ${G} d="M24 70 C 30 92, 50 100, 60 100 C 70 100, 90 92, 96 70 L86 76 C 82 86, 70 92, 64 92 L56 92 C 50 92, 38 86, 34 76 Z"/><path d="M28 30 L96 98" stroke="#c9d1db" stroke-width="5" stroke-linecap="round"/><path d="M28 30 L96 98" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".7"/></g>`;
+    if (/crown/.test(n)) return `<g><path ${G} d="M24 82 L20 34 L42 56 L60 26 L78 56 L100 34 L96 82 Z"/><rect x="24" y="82" width="72" height="12" rx="2" ${G}/>${[[20, 34], [60, 26], [100, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" ${G}/>`).join('')}<circle cx="60" cy="88" r="4" fill="#c4183c"/><circle cx="40" cy="88" r="3" fill="#2f7fff"/><circle cx="80" cy="88" r="3" fill="#2f7fff"/></g>`;
+    if (/totem/.test(n)) return `<g>${[18, 44, 70].map((y) => `<rect x="40" y="${y}" width="40" height="24" rx="4" ${G}/><circle cx="51" cy="${y + 10}" r="3.5" fill="#3a2a06"/><circle cx="69" cy="${y + 10}" r="3.5" fill="#3a2a06"/><path d="M50 ${y + 18} H70" stroke="#3a2a06" stroke-width="2.5"/>`).join('')}<path ${G} d="M40 22 L22 30 L40 34 Z M80 22 L98 30 L80 34 Z"/><rect x="36" y="94" width="48" height="8" rx="2" fill="#5d3a18" stroke="#2a1806" stroke-width="2"/></g>`;
+    if (/paddle|oar/.test(n)) return `<g transform="rotate(35 60 60)"><rect x="56" y="10" width="8" height="58" rx="3" ${G}/><path ${G} d="M60 66 C 44 70, 44 102, 60 108 C 76 102, 76 70, 60 66 Z"/>${[74, 86, 98].map(y => `<circle cx="60" cy="${y}" r="2.4" fill="#3a2a06"/>`).join('')}</g>`;
+    if (/lariat|rope/.test(n)) return `<g fill="none"><ellipse cx="60" cy="54" rx="34" ry="26" stroke="#3a2a06" stroke-width="10"/><ellipse cx="60" cy="54" rx="34" ry="26" stroke="#d6a44a" stroke-width="6" stroke-dasharray="6 3"/><path d="M84 72 C 92 86, 82 98, 70 104" stroke="#3a2a06" stroke-width="9"/><path d="M84 72 C 92 86, 82 98, 70 104" stroke="#d6a44a" stroke-width="5" stroke-dasharray="6 3"/></g>`;
+    if (/box|cigar/.test(n)) return `<g><path ${G} d="M24 50 L96 50 L96 92 L24 92 Z"/><path d="M24 50 L36 30 L106 30 L96 50" fill="#a8742e" stroke="#3a2a06" stroke-width="2.2" stroke-linejoin="round"/><rect x="42" y="62" width="36" height="16" rx="2" fill="#7a1f1f" stroke="#3a2a06" stroke-width="1.5"/><path d="M48 70 H72" stroke="#f2c418" stroke-width="2"/></g>`;
+    // a rivalry without a trophy: a flame
+    return `<g><path d="M40 98 C 22 80, 30 56, 46 44 C 44 58, 52 62, 56 54 C 60 40, 54 28, 62 14 C 72 34, 86 46, 82 70 C 80 86, 66 98, 56 100" fill="#ff7a1a" stroke="#7a2a06" stroke-width="2.2"/><path d="M50 96 C 42 84, 46 72, 54 66 C 54 74, 60 76, 62 70 C 64 62, 62 56, 66 50 C 72 62, 76 72, 72 84 C 70 92, 62 98, 56 98" fill="#ffd36b"/></g>`;
+  },
+  html(tr, A, H) {
+    const ca = Emblem.hex(A.jersey), ch = Emblem.hex(H.jersey);
+    const name = tr ? tr.name.replace(/^The\s+/i, '') : 'Rivalry Game';
+    const big = name.length > 14 ? 15 : name.length > 10 ? 17 : 20;
+    const esc2 = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '');
+    const svg = `<svg class="rb-svg" viewBox="0 0 200 230" role="img" aria-label="${esc2(tr ? tr.name : 'Rivalry game')}">
+      <defs>
+        <linearGradient id="rbGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".45" stop-color="#f2c418"/><stop offset="1" stop-color="#b8860b"/></linearGradient>
+        <linearGradient id="rbRib" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3191f"/><stop offset="1" stop-color="#8a0d10"/></linearGradient>
+        <clipPath id="rbShield"><path d="M100 6 L188 26 L188 118 C 188 168, 150 198, 100 222 C 50 198, 12 168, 12 118 L12 26 Z"/></clipPath>
+      </defs>
+      <g clip-path="url(#rbShield)">
+        <rect x="0" y="0" width="200" height="230" fill="${ca}"/>
+        <path d="M200 0 L200 230 L60 230 L140 0 Z" fill="${ch}"/>
+        <path d="M140 0 L60 230" stroke="#0b0d10" stroke-width="10"/>
+        <path d="M140 0 L60 230" stroke="#f2c418" stroke-width="3"/>
+        <path d="M0 0 H200 V230 H0 Z" fill="#000" opacity=".18"/>
+        <circle cx="100" cy="98" r="58" fill="#0b0d10" opacity=".55"/>
+        <rect class="rb-shine" x="-120" y="-20" width="60" height="280" fill="#fff" opacity=".22"/>
+      </g>
+      <path d="M100 6 L188 26 L188 118 C 188 168, 150 198, 100 222 C 50 198, 12 168, 12 118 L12 26 Z" fill="none" stroke="#f2f2ee" stroke-width="6"/>
+      <path d="M100 15 L180 33 L180 118 C 180 162, 146 189, 100 212 C 54 189, 20 162, 20 118 L20 33 Z" fill="none" stroke="#f2c418" stroke-width="2"/>
+      <text x="100" y="40" text-anchor="middle" font-family="Big Shoulders Display, Impact, sans-serif" font-weight="900" font-size="15" letter-spacing="3" fill="#fff">RIVALRY</text>
+      <g transform="translate(31 30) scale(1.15)"><g class="rb-icon">${this.icon(tr ? tr.name : '')}</g></g>
+      <g class="rb-rib">
+        <path d="M-2 150 L22 146 L16 164 L22 182 L-2 178 Z" fill="#6a0a0c"/><path d="M202 150 L178 146 L184 164 L178 182 L202 178 Z" fill="#6a0a0c"/>
+        <path d="M14 142 Q100 128 186 142 L186 176 Q100 162 14 176 Z" fill="url(#rbRib)" stroke="#f2c418" stroke-width="2"/>
+        <text x="100" y="160" text-anchor="middle" dominant-baseline="middle" font-family="Big Shoulders Display, Impact, sans-serif" font-weight="900" font-size="${big}" letter-spacing="1" fill="#fff" textLength="${Math.min(156, Math.round(name.length * big * 0.55))}" lengthAdjust="spacingAndGlyphs">${esc2(name.toUpperCase())}</text>
+      </g>
+      ${tr && tr.since ? `<text x="100" y="198" text-anchor="middle" font-family="Barlow Semi Condensed, Arial, sans-serif" font-weight="800" font-size="11" letter-spacing="2" fill="#f2c418">SINCE ${tr.since}</text>` : `<text x="100" y="198" text-anchor="middle" font-family="Big Shoulders Display, Impact, sans-serif" font-weight="900" font-size="15" letter-spacing="2" fill="#f2c418">GAME</text>`}
+    </svg>`;
+    return `<div class="rival-badge">${svg}</div>`;
+  },
+};
 const HelmetArt = {
   r: null, cache: new Map(),
   /* the reflection studio for the helmet pictures (built once, on the helmet renderer) */
@@ -23703,7 +23765,7 @@ const Matchup = {
     el.innerHTML = `<div class="mu">
       ${this.half('away')}
       <div class="mu-mid"><button class="mu-swap" id="muSwap" title="Swap sides (Tab)">⇄ SWAP <kbd>Tab</kbd></button>
-        <div class="mu-badge"><b>${riv ? 'RIVALRY' : 'QUICK'}</b><span>${riv ? 'GAME' : 'MATCH'}</span></div>
+        ${riv ? RivalBadge.html(tr, A, H) : '<div class="mu-badge"><b>QUICK</b><span>MATCH</span></div>'}
         <div class="mu-title">${tr ? esc(tr.name) : esc(A.school) + ' at ' + esc(H.school)}</div>
         <div class="mu-modes" role="radiogroup" aria-label="Players"><button class="${two ? '' : 'on'}" data-pl="1" role="radio" aria-checked="${!two}">${this.head('p1')}<span>1 PLAYER</span><kbd>1</kbd></button><button class="${two ? 'on' : ''}" data-pl="2" role="radio" aria-checked="${two}">${this.head('p1')}${this.head('p2')}<span>2 PLAYERS</span><kbd>2</kbd></button></div>
         ${this.chalk()}
