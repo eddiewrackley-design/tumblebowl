@@ -3,7 +3,7 @@
 <title>Tumble Bowl</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&family=Permanent+Marker&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&family=Permanent+Marker&family=Oswald:wght@500;600;700&family=Kaushan+Script&display=swap">
 <style>
 /* Layout: full-bleed 3D field with a broadcast score bug on top and
    chalkboard-style overlays for menus and play calls. One dark look by design. */
@@ -837,40 +837,48 @@ body:not(:has(#ovMenu:not([hidden]))) .tb-chip { display: none; }
   /* noon: two wide textured plates in the team colors, the school emblems hanging off the outer ends with the
      rank above and the mascot written under them, white timeout dashes, and a black clock-and-down box underneath;
      a lower-third ribbon with the offense's leading player slides out behind the team with the ball */
-  .bug[data-sty="noon"] { height: auto; width: 740px; flex-wrap: wrap; justify-content: center; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-  .bug[data-sty="noon"] .tm { flex: 0 0 50%; box-sizing: border-box; height: 60px; min-width: 0; gap: 0; padding: 0 0 0 86px; overflow: visible; border: 0; border-radius: 0; background: var(--tc); box-shadow: 0 8px 22px rgba(0,0,0,.42); }
-  .bug[data-sty="noon"] .tm + .tm { flex-direction: row-reverse; padding: 0 86px 0 0; }
-  .bug[data-sty="noon"] .tm::after { background: radial-gradient(circle, rgba(0,0,0,.2) 1.1px, transparent 1.8px) 0 0 / 6px 6px, repeating-linear-gradient(118deg, rgba(255,255,255,.07) 0 1px, transparent 1px 12px), linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.12)); -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,.3), #000 80%); mask-image: linear-gradient(90deg, rgba(0,0,0,.3), #000 80%); }
-  .bug[data-sty="noon"] .tm + .tm::after { -webkit-mask-image: linear-gradient(270deg, rgba(0,0,0,.3), #000 80%); mask-image: linear-gradient(270deg, rgba(0,0,0,.3), #000 80%); }
-  .bug[data-sty="noon"] .tm .em { position: absolute; left: -16px; top: 50%; transform: translateY(-60%); width: 94px; height: 94px; margin: 0; z-index: 3; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
-  .bug[data-sty="noon"] .tm + .tm .em { left: auto; right: -16px; }
+  .bug[data-sty="noon"] { --f-bug: "Oswald", "Big Shoulders Display", "Arial Narrow", sans-serif; height: auto; width: 740px; flex-wrap: wrap; justify-content: center; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+  .bug[data-sty="noon"] .tm { flex: 0 0 50%; box-sizing: border-box; height: 60px; min-width: 0; gap: 0; padding: 0 0 0 86px; overflow: visible; border: 0; border-radius: 0; box-shadow: none; filter: drop-shadow(0 8px 12px rgba(0,0,0,.42));
+    background: linear-gradient(180deg, rgba(255,255,255,.55) 0 2px, transparent 2px) 24px 0 / 100% 100% no-repeat, linear-gradient(104deg, transparent 0 22px, var(--tc) 22.5px); }
+  .bug[data-sty="noon"] .tm + .tm { flex-direction: row-reverse; padding: 0 86px 0 0; background: linear-gradient(180deg, rgba(255,255,255,.55) 0 2px, transparent 2px) -24px 0 / 100% 100% no-repeat, linear-gradient(256deg, transparent 0 22px, var(--tc) 22.5px); }
+  .bug[data-sty="noon"] .tm::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 46px; background: linear-gradient(104deg, transparent 0 40%, rgba(255,255,255,.16) 40% 52%, transparent 52% 62%, rgba(255,255,255,.1) 62% 68%, transparent 68%); pointer-events: none; }
+  .bug[data-sty="noon"] .tm + .tm::before { left: auto; right: 50%; transform: scaleX(-1); }
+  .bug[data-sty="noon"] .tm.pop::before { inset: 0; width: auto; left: 0; right: 0; transform: none; }
+  .bug[data-sty="noon"] .tm::after { background: radial-gradient(circle, rgba(0,0,0,.2) 1.1px, transparent 1.8px) 0 0 / 6px 6px, repeating-linear-gradient(118deg, rgba(255,255,255,.07) 0 1px, transparent 1px 12px), linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.12)); -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,.3), #000 80%); mask-image: linear-gradient(90deg, rgba(0,0,0,.3), #000 80%); clip-path: polygon(22px 0, 100% 0, 100% 100%, 8px 100%); }
+  .bug[data-sty="noon"] .tm + .tm::after { -webkit-mask-image: linear-gradient(270deg, rgba(0,0,0,.3), #000 80%); mask-image: linear-gradient(270deg, rgba(0,0,0,.3), #000 80%); clip-path: polygon(0 0, calc(100% - 22px) 0, calc(100% - 8px) 100%, 0 100%); }
+  .bug[data-sty="noon"] .tm .em { position: absolute; left: -16px; top: 50%; width: 94px; height: 94px; margin: 0; z-index: 3; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); transform: translateY(-60%) rotate(-10deg); }
+  .bug[data-sty="noon"] .tm + .tm .em { left: auto; right: -16px; transform: translateY(-60%) rotate(10deg); }
+  .bug[data-sty="noon"] .tm.pop .em { animation: emSwag .8s ease-out; } .bug[data-sty="noon"] .tm + .tm.pop .em { animation-name: emSwagR; }
   .bug[data-sty="noon"] .tm .em svg { width: 88px; height: 88px; }
-  .bug[data-sty="noon"] .tm .em::after { content: attr(data-ms); position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%) rotate(-5deg); font: 400 17px/1 "Permanent Marker", "Brush Script MT", cursive; color: #fff; white-space: nowrap; text-shadow: 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 2px 3px 2px rgba(0,0,0,.45); }
+  .bug[data-sty="noon"] .tm .em::after { content: attr(data-ms); position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%) rotate(-5deg); font: 400 20px/1 "Kaushan Script", "Brush Script MT", cursive; color: var(--tc); -webkit-text-stroke: 4px #fff; paint-order: stroke fill; white-space: nowrap; letter-spacing: .02em; text-shadow: 2px 3px 3px rgba(0,0,0,.55); }
   .bug[data-sty="noon"] .tm .nm { position: static; flex: 1; align-items: flex-end; padding: 0 16px 0 0; }
   .bug[data-sty="noon"] .tm + .tm .nm { align-items: flex-start; padding: 0 0 0 16px; }
-  .bug[data-sty="noon"] .tm .ab { font-size: 30px; text-transform: uppercase; letter-spacing: .01em; text-shadow: 0 2px 3px rgba(0,0,0,.4); }
-  .bug[data-sty="noon"] .tm .rk { position: absolute; top: -50px; left: -22px; z-index: 4; font: italic 900 27px/1 var(--f-display); color: #fff; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; transform: rotate(-4deg); }
+  .bug[data-sty="noon"] .tm .ab { font: 700 29px/1 var(--f-bug); text-transform: uppercase; letter-spacing: .01em; text-shadow: 0 2px 3px rgba(0,0,0,.4); }
+  .bug[data-sty="noon"] .tm .rk { position: absolute; top: -50px; left: -22px; z-index: 4; font: italic 700 30px/1 var(--f-bug); color: #fff; letter-spacing: -.02em; text-shadow: 3px 3px 0 #000, -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 0 0 6px rgba(0,0,0,.4); transform: rotate(-6deg) skewX(-8deg); }
   .bug[data-sty="noon"] .tm + .tm .rk { left: auto; right: -22px; }
   .bug[data-sty="noon"] .tm .rec { display: none; }
   .bug[data-sty="noon"] .tos { gap: 7px; margin-top: 8px; }
   .bug[data-sty="noon"] .tos i { width: 26px; height: 5px; border-radius: 0; background: #f6f6f2; box-shadow: none; }
   .bug[data-sty="noon"] .tos i.used { background: rgba(0,0,0,.7); }
   .bug[data-sty="noon"] .tm .ball { display: none; }
-  .bug[data-sty="noon"] .tm .sc { background: transparent; font-size: 46px; min-width: 64px; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+  .bug[data-sty="noon"] .tm .sc { background: transparent; font: 700 46px/1 var(--f-bug); min-width: 64px; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
   .bug[data-sty="noon"] .tm.poss .sc { box-shadow: inset 0 -5px 0 #f6c21a; }
   .bug[data-sty="noon"] .mid, .bug[data-sty="noon"] .pc, .bug[data-sty="noon"] .dd { height: 38px; box-sizing: border-box; margin-top: 6px; background: #0c0d0f; border: 2px solid #f2f2ee; border-left: 0; border-right: 0; border-radius: 0; color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.45); position: relative; z-index: 2; }
   .bug[data-sty="noon"] .mid { flex-direction: row; gap: 34px; min-width: 0; padding: 0 22px; border-left: 2px solid #f2f2ee; }
-  .bug[data-sty="noon"] .q { font: 800 22px/1 var(--f-display); color: #fff; letter-spacing: .02em; } .bug[data-sty="noon"] .clk { font-size: 24px; }
+  .bug[data-sty="noon"] .pc { font-family: var(--f-bug); }
+  .bug[data-sty="noon"] .q { font: 600 21px/1 var(--f-bug); color: #fff; letter-spacing: .02em; } .bug[data-sty="noon"] .clk { font: 600 23px/1 var(--f-bug); }
   .bug[data-sty="noon"] .pc { flex-direction: row; gap: 4px; font-size: 18px; color: #ffd64a; padding: 0 10px; } .bug[data-sty="noon"] .pc small { display: none; }
   .bug[data-sty="noon"] .dd { min-width: 0; flex-direction: row; align-items: center; padding: 0 22px 0 12px; border-right: 2px solid #f2f2ee; }
-  .bug[data-sty="noon"] .dd b { font-size: 22px; } .bug[data-sty="noon"] .dd span { display: none; }
+  .bug[data-sty="noon"] .dd b { font: 600 21px/1 var(--f-bug); } .bug[data-sty="noon"] .dd span { display: none; }
   .bug[data-sty="noon"] .dd.fourth b { color: #ff8a5c; }
   .bug[data-sty="noon"] .strip { top: calc(100% + 2px); }
-  .bug[data-sty="noon"] .pst:not(:empty) { display: flex; align-items: center; gap: 22px; position: absolute; z-index: -1; top: 32px; height: 28px; right: calc(100% - 40px); padding: 0 58px 0 20px; background: linear-gradient(90deg, rgba(0,0,0,0), var(--pc, #333) 18%); color: #fff; font: 700 17px/1 var(--f-display); letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 6px 14px rgba(0,0,0,.35); animation: pstIn .45s ease-out; }
+  .bug[data-sty="noon"] .pst:not(:empty) { display: flex; align-items: center; gap: 22px; position: absolute; z-index: -1; top: 32px; height: 28px; right: calc(100% - 40px); padding: 0 58px 0 20px; background: linear-gradient(90deg, rgba(0,0,0,0), var(--pc, #333) 18%); color: #fff; font: 500 16px/1 var(--f-bug); letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 6px 14px rgba(0,0,0,.35); animation: pstIn .45s ease-out; }
   .bug[data-sty="noon"] .pst.r:not(:empty) { right: auto; left: calc(100% - 40px); padding: 0 20px 0 58px; background: linear-gradient(270deg, rgba(0,0,0,0), var(--pc, #333) 18%); }
-  .bug[data-sty="noon"] .pst b { font-weight: 800; } .bug[data-sty="noon"] .pst span { font-size: 15px; opacity: .92; }
+  .bug[data-sty="noon"] .pst b { font-weight: 600; } .bug[data-sty="noon"] .pst span { font-size: 15px; opacity: .92; }
 }
 .bug .pst { display: none; }
+@keyframes emSwag { 0% { transform: translateY(-60%) rotate(-10deg) scale(1); } 30% { transform: translateY(-66%) rotate(-22deg) scale(1.18); } 60% { transform: translateY(-58%) rotate(-4deg) scale(.98); } 100% { transform: translateY(-60%) rotate(-10deg) scale(1); } }
+@keyframes emSwagR { 0% { transform: translateY(-60%) rotate(10deg) scale(1); } 30% { transform: translateY(-66%) rotate(22deg) scale(1.18); } 60% { transform: translateY(-58%) rotate(4deg) scale(.98); } 100% { transform: translateY(-60%) rotate(10deg) scale(1); } }
 @keyframes pstIn { from { opacity: 0; clip-path: inset(0 0 0 100%); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
 /* a scorebug preview (settings, the quick-match options): the real bug at TV size, scaled into its box */
 .bugpv { position: relative; overflow: hidden; border-radius: 8px; background: linear-gradient(180deg, #3c6b34, #2c5427); min-height: 60px; }
@@ -17943,6 +17951,7 @@ const GEAR_OPTS = {
   socks: [['solid', 'Solid'], ['striped', 'Striped'], ['twotone', 'Two-tone']],
   sockHeight: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']],
   sleeves: [['none', 'None'], ['one', 'One arm'], ['both', 'Both arms']],
+  shirt: [['none', 'None'], ['short', 'Baggy short sleeve'], ['long', 'Baggy long sleeve']],   // a loose T-shirt worn under the jersey
   legSleeves: [['none', 'None'], ['one', 'One leg'], ['both', 'Both legs']],
   side: [['left', 'Left'], ['right', 'Right']],
   towelSpot: [['front', 'Front'], ['left', 'Left hip'], ['right', 'Right hip'], ['back', 'Back']],
@@ -17973,7 +17982,7 @@ const Gear = {
       jersey: { color: away ? WHITE : def.jersey, numColor: away ? def.jersey : def.num, trim: away ? def.jersey : def.trim, sleeve: 'two', qbNumber: 12 },
       pants: { color: def.pants, stripe: 'single', stripeColor: away ? def.jersey : def.trim, length: 'short' },
       cleats: { style: 'speed', color: away ? WHITE : BLACK, accent: def.trim, finish: 'matte' },
-      acc: { mouth: 'none', mouthShape: 'pacifier', mouthColor: 0x8fd3f4, gloves: away ? def.jersey : WHITE, gloveOn: true, skimask: false, skimaskColor: away ? WHITE : BLACK, socks: 'solid', sockHeight: 'high', sockColor: away ? WHITE : def.sock, sockAccent: def.trim, sleeves: 'none', sleeveColor: BLACK, legSleeves: 'none', legSleeveColor: BLACK, wrist: 'none', wristColor: WHITE, elbow: 'none', warmer: false, towel: false, variety: true },
+      acc: { mouth: 'none', mouthShape: 'pacifier', mouthColor: 0x8fd3f4, gloves: away ? def.jersey : WHITE, gloveOn: true, skimask: false, skimaskColor: away ? WHITE : BLACK, socks: 'solid', sockHeight: 'high', sockColor: away ? WHITE : def.sock, sockAccent: def.trim, sleeves: 'none', sleeveColor: BLACK, legSleeves: 'none', legSleeveColor: BLACK, wrist: 'none', wristColor: WHITE, elbow: 'none', warmer: false, towel: false, shirt: 'none', shirtColor: away ? WHITE : def.jersey, variety: true },
     };
     if (alt) {
       Object.assign(L.jersey, { color: alt.jersey, numColor: alt.num, trim: alt.trim });
@@ -18019,7 +18028,7 @@ const Gear = {
      mouthpiece: any color (the school's colors listed first). Arm and leg sleeves, wristbands, elbow pads and the
      towel: the school's colors plus white, black and pink. */
   FREE_PATHS: ['acc.gloves', 'acc.mouthColor', 'acc.skimaskColor', 'cleats.color', 'cleats.accent'],
-  PLUS_PATHS: ['acc.sleeveColor', 'acc.legSleeveColor', 'acc.wristColor', 'acc.elbowColor', 'acc.towelColor'],
+  PLUS_PATHS: ['acc.sleeveColor', 'acc.legSleeveColor', 'acc.wristColor', 'acc.elbowColor', 'acc.towelColor', 'acc.shirtColor'],
   colorsFor(path, def) {
     const pal = this.palette(def), p = path.replace(/^players\.[^.]+\./, '');
     const add = (list) => { const out = pal.slice(); for (const c of list) if (!out.some(o => o === c || this.cdist(o, c) < 0.015)) out.push(c); return out; };
@@ -19206,6 +19215,65 @@ const Gear = {
     for (let i = 1; i < P.length; i++) if (t <= P[i][0]) { const [a, ra] = P[i - 1], [b, rb] = P[i], u = (t - a) / (b - a); return ra + (rb - ra) * u * u * (3 - 2 * u); }
     return 1;
   },
+  /* a baggy shirt sleeve: an open fabric tube along y (-0.5 top .. 0.5 hem), unit radius at the top. Folds run
+     down it and grow toward the hem, which flares and ripples; 'fore' (the long sleeve's forearm) bunches at the
+     wrist into a cuff. Each sleeve gets its own copy, since its cloth is moved every frame. */
+  baggyGeo(kind, seed) {
+    const RN = 14, SN = 26, pos = [], uv = [], idx = [], base = [], uu = [];
+    for (let i = 0; i <= RN; i++) {
+      const u = i / RN;
+      // the radius down the sleeve: snug under the jersey sleeve at the top, loose below it
+      let r = kind === 'fore' ? 1.02 + 0.1 * Math.sin(Math.PI * Math.min(u / 0.8, 1)) - (u > 0.82 ? (u - 0.82) / 0.18 * 0.26 : 0)
+        : kind === 'upperL' ? 1 + 0.1 * smooth(Math.min(u / 0.5, 1)) - 0.04 * u
+        : 1 + 0.16 * smooth(Math.min(u / 0.7, 1)) + (u > 0.82 ? (u - 0.82) * 0.9 : 0);   // short: a bell at the open hem
+      for (let j = 0; j <= SN; j++) {
+        const th = j / SN * Math.PI * 2;
+        const fold = (kind === 'fore' && u > 0.82 ? 0.35 : 1) * (0.075 * Math.pow(u, 1.1) * Math.sin(5 * th + seed + u * 1.3) + 0.04 * u * Math.sin(9 * th + seed * 2.1) + 0.02 * Math.sin(13 * th - seed));
+        const rr = r * (1 + fold);
+        // the hem hangs a little lower on one side
+        const y = u - 0.5 + (kind === 'short' && u === 1 ? 0.04 * Math.sin(th + seed) : 0);
+        pos.push(Math.cos(th) * rr, y, Math.sin(th) * rr); uv.push(j / SN, u); uu.push(u);
+      }
+    }
+    for (let i = 0; i < RN; i++) for (let j = 0; j < SN; j++) { const a = i * (SN + 1) + j, b = a + SN + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    g.userData.base = Float32Array.from(pos); g.userData.u = Float32Array.from(uu);
+    return g;
+  },
+  /* shirt fabric: soft, both sides drawn (you can see into the open sleeve) */
+  clothMat(color) {
+    const k = 'shirt|' + color; let m = this.mats.get(k); if (m) return m;
+    m = this.mat(color, 'cloth').clone(); m.side = THREE.DoubleSide; m.roughness = 0.9; this.mats.set(k, m); return m;
+  },
+  /* the sleeve's cloth: a spring-damper per sleeve. Gravity pulls the loose fabric down off the arm, the arm's
+     own motion leaves it behind (it swings and settles), and the vertices move with it, more toward the hem
+     (a short sleeve) or the middle of the run (a long sleeve, held at both ends) */
+  clothStep(m, A, B, t1, dt) {
+    const C = m.userData.cloth, d = this._cd || (this._cd = new V3()), hem = this._ch || (this._ch = new V3()), gp = this._cg || (this._cg = new V3());
+    d.subVectors(B, A); const l = d.length(); if (l < 1e-5) return; d.divideScalar(l);
+    hem.copy(A).addScaledVector(B.clone().sub(A), t1);
+    if (!C.prev || !(dt > 0) || dt > 0.25) { C.prev = (C.prev || new V3()).copy(hem); if (!(dt > 0)) return; }
+    // inertia: the cloth stays where it was while the arm moves under it
+    gp.subVectors(hem, C.prev); C.prev.copy(hem);
+    if (gp.lengthSq() < 0.09) C.o.addScaledVector(gp, -0.55);
+    // gravity, across the arm (along the arm it only slides)
+    gp.set(0, -1, 0).addScaledVector(d, d.y).multiplyScalar(C.sag);
+    const k = 70, c = 7, h = Math.min(dt, 1 / 30);
+    C.vel.x += ((gp.x - C.o.x) * k - C.vel.x * c) * h; C.vel.y += ((gp.y - C.o.y) * k - C.vel.y * c) * h; C.vel.z += ((gp.z - C.o.z) * k - C.vel.z * c) * h;
+    C.o.addScaledVector(C.vel, h);
+    C.o.addScaledVector(d, -C.o.dot(d)); const mx = C.sag * 2.6; if (C.o.length() > mx) C.o.setLength(mx);
+    // into the sleeve's own (scaled) space
+    const lo = this._cl || (this._cl = new V3()), qi = this._cq || (this._cq = new THREE.Quaternion());
+    lo.copy(C.o).applyQuaternion(qi.copy(m.quaternion).invert()); lo.x /= m.scale.x; lo.y /= m.scale.y; lo.z /= m.scale.z;
+    const G = m.geometry || m.userData.geo, P = G.attributes.position, a = P.array, b0 = G.userData.base, U = G.userData.u;
+    for (let i = 0, n = U.length; i < n; i++) {
+      const u = U[i], w = C.pin === 'both' ? Math.sin(Math.PI * u) : u * u;
+      a[i * 3] = b0[i * 3] + lo.x * w; a[i * 3 + 1] = b0[i * 3 + 1] + lo.y * w * 0.3; a[i * 3 + 2] = b0[i * 3 + 2] + lo.z * w;
+    }
+    P.needsUpdate = true;
+    if ((++C.n & 3) === 0) G.computeVertexNormals();
+  },
   limbGeo(kind, t0, t1) {
     return this.geo(`limb|${kind}|${t0}|${t1}`, () => {
       const N = 14, pts = [], r0 = this.profR(kind, t0), r1 = this.profR(kind, t1);
@@ -19462,6 +19530,17 @@ const Gear = {
       att(S, E, 0.45, 1, this.limbGeo('upper', 0.45, 1), ink(side > 0 ? 'rUpper' : 'lUpper') || skin, 0.062 * H * armK);
       att(E, Ha, 0, 1, this.limbGeo('fore', 0, 1), ink(side > 0 ? 'rFore' : 'lFore') || skin, 0.051 * H * armK);
       if (g.jersey.sleeve !== 'none' && outfit === 'pads') { att(S, E, 0.44, 0.49, G.cyl, trim, 0.081 * H, { detail: true }); att(S, E, 0.36, 0.41, G.cyl, trim, 0.081 * H, { detail: true }); if (g.jersey.sleeve === 'tri') att(S, E, 0.28, 0.33, G.cyl, trim, 0.081 * H, { detail: true }); }
+      // a baggy undershirt: its sleeve hangs loose out of the jersey sleeve to the elbow (short) or the wrist (long),
+      // gathered in a cuff at the end
+      // It is worn under the pads and the jersey: the sleeve starts inside the jersey sleeve and hangs out of it as loose
+      // fabric (folds, an open flared hem) that sags with gravity and swings with the arm (Gear.clothStep)
+      if ((g.acc.shirt === 'short' || g.acc.shirt === 'long') && outfit === 'pads') {
+        const shM = this.clothMat(g.acc.shirtColor != null ? g.acc.shirtColor : g.jersey.color), bag = Math.max(armK, 1) * fit, seed = side * 1.7 + (p.num || 0) * 0.37;
+        const long = g.acc.shirt === 'long';
+        const up = att(S, E, 0.4, long ? 1.03 : 0.93, this.baggyGeo(long ? 'upperL' : 'short', seed), shM, 0.071 * H * bag);
+        up.userData.cloth = { pin: long ? 'both' : 'top', sag: (long ? 0.016 : 0.024) * H, o: new V3(), vel: new V3(), prev: null, n: 0 };
+        if (long) { const fo = att(E, Ha, -0.05, 0.92, this.baggyGeo('fore', seed + 3), shM, 0.06 * H * bag); fo.userData.cloth = { pin: 'both', sag: 0.02 * H, o: new V3(), vel: new V3(), prev: null, n: 0 }; }
+      }
       const sl = g.acc.sleeves === 'both' || (g.acc.sleeves === 'one' && side === (g.acc.sleeveSide === 'right' ? 1 : -1));
       if (sl) { const sm = this.mat(g.acc.sleeveColor, 'cloth'); att(E, Ha, 0.02, 0.86, this.limbGeo('fore', 0.02, 0.86), sm, 0.055 * H * armK, { detail: true }); att(S, E, 0.5, 1, this.limbGeo('upper', 0.5, 1), sm, 0.066 * H * armK, { detail: true }); }
       const wb = g.acc.wrist === 'both' || (g.acc.wrist === 'one' && side > 0);
@@ -19695,6 +19774,7 @@ const Gear = {
       m.position.copy(A).addScaledVector(d, (t0 + t1) / 2);
       if (l > 1e-5) m.quaternion.setFromUnitVectors(this._y, d.divideScalar(l));
       m.scale.y = Math.max(0.005, l * (t1 - t0));
+      if (m.userData.cloth && m.visible !== false) this.clothStep(m, A, B, t1, dt);
     }
     // gloves point along the forearm
     for (const [i, E, Ha] of [[0, J.LE, J.LHA], [1, J.RE, J.RHA]]) {
@@ -22145,6 +22225,7 @@ const Custom = {
     else if (this.cat === 'cleats') body += tiles('Style', 'cleat', 'cleats.style') + tiles('Finish', 'cleatFinish', 'cleats.finish') + sw('Cleat color', 'cleats.color') + sw('Accent', 'cleats.accent') + (VL.cleats.style === 'speed' ? '<p class="lk-note lk-credit">Speed low cleat based on <a href="https://sketchfab.com/3d-models/mikael-forssells-football-boot-c468849051c1475aa284f20961eb0271" target="_blank" rel="noopener">“Mikael Forssell’s football boot”</a> by urheilumuseo, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Markings removed, recolored and simplified for the game; the accent colors the heel.</p>' : '');
     else body += tiles('Visor', 'visor', 'helmet.visor') + tiles('Mouthpiece', 'mouth', 'acc.mouth') + (VL.acc.mouth !== 'none' ? sw('Mouthpiece color', 'acc.mouthColor') : '') + tiles('Ski mask', 'onoff', 'acc.skimask') + (VL.acc.skimask ? sw('Ski mask color', 'acc.skimaskColor') : '') + tiles('Gloves', 'onoff', 'acc.gloveOn') + (VL.acc.gloveOn !== false ? sw('Glove color', 'acc.gloves') : '')
       + tiles('Socks', 'socks', 'acc.socks') + tiles('Sock height', 'sockHeight', 'acc.sockHeight') + sw('Sock color', 'acc.sockColor') + sw('Sock accent', 'acc.sockAccent')
+      + tiles('Undershirt', 'shirt', 'acc.shirt') + (VL.acc.shirt && VL.acc.shirt !== 'none' ? sw('Undershirt color', 'acc.shirtColor') : '')
       + tiles('Arm sleeves', 'sleeves', 'acc.sleeves') + (VL.acc.sleeves === 'one' ? tiles('Arm sleeve side', 'side', 'acc.sleeveSide') : '') + sw('Sleeve color', 'acc.sleeveColor') + tiles('Leg sleeves', 'legSleeves', 'acc.legSleeves') + (VL.acc.legSleeves === 'one' ? tiles('Leg sleeve side', 'side', 'acc.legSleeveSide') : '') + (VL.acc.legSleeves !== 'none' ? sw('Leg sleeve color', 'acc.legSleeveColor') : '') + tiles('Wristbands', 'wrist', 'acc.wrist') + sw('Wristband color', 'acc.wristColor')
       + tiles('Elbows', 'elbow', 'acc.elbow') + (VL.acc.elbow === 'pads' ? sw('Elbow pad color', 'acc.elbowColor') : '') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '') + (who ? '' : tiles('Teammates mix their gear', 'onoff', 'acc.variety'));
     const saved = e.slots[e.active], dirty = !saved || JSON.stringify(Loadouts.sanitize(d, saved)) !== JSON.stringify(L);
@@ -22201,7 +22282,7 @@ const Custom = {
     if (this.cat === 'helmet') body = '<p class="lk-note">Pick your shell: each comes with its own facemask. Shell color, stripes and decals are your school\'s.</p>' + tiles('Helmet', 'model', 'helmet.model') + tiles('Visor', 'visor', 'helmet.visor') + sw('Bumpers', 'helmet.bumper') + tiles('Guardian cap', 'cap', 'helmet.cap') + (VL.helmet.cap ? sw('Cap color', 'helmet.capColor') + (VL.helmet.capArt ? tiles('Cap logo', 'capDecal', 'helmet.capDecal') : '') : '') + tiles('Mouthpiece', 'mouth', 'acc.mouth') + (VL.acc.mouth !== 'none' ? tiles('Mouthpiece style', 'mouthShape', 'acc.mouthShape') + sw('Mouthpiece color', 'acc.mouthColor') : '') + tiles('Eye black', 'onoff', 'acc.eyeBlack') + tiles('Ski mask', 'onoff', 'acc.skimask') + (VL.acc.skimask ? sw('Ski mask color', 'acc.skimaskColor') : '');
     else if (this.cat === 'uniform') body = tiles('Shoulder pads', 'pads', 'acc.pads') + tiles('Jersey fit', 'fit', 'acc.fit') + tiles('Sleeve style', 'sleeve', 'jersey.sleeve') + tiles('Pants length', 'pantsLen', 'pants.length') + tiles('Socks', 'socks', 'acc.socks') + tiles('Sock height', 'sockHeight', 'acc.sockHeight') + sw('Sock color', 'acc.sockColor') + sw('Sock accent', 'acc.sockAccent');
     else if (this.cat === 'cleats') body = tiles('Style', 'cleat', 'cleats.style') + tiles('Finish', 'cleatFinish', 'cleats.finish') + sw('Cleat color', 'cleats.color') + sw('Accent', 'cleats.accent');
-    else body = tiles('Gloves', 'onoff', 'acc.gloveOn') + (VL.acc.gloveOn !== false ? sw('Glove color', 'acc.gloves') : '') + tiles('Arm sleeves', 'sleeves', 'acc.sleeves') + (VL.acc.sleeves === 'one' ? tiles('Arm sleeve side', 'side', 'acc.sleeveSide') : '') + (VL.acc.sleeves !== 'none' ? sw('Sleeve color', 'acc.sleeveColor') : '') + tiles('Leg sleeves', 'legSleeves', 'acc.legSleeves') + (VL.acc.legSleeves === 'one' ? tiles('Leg sleeve side', 'side', 'acc.legSleeveSide') : '') + (VL.acc.legSleeves !== 'none' ? sw('Leg sleeve color', 'acc.legSleeveColor') : '') + tiles('Wristbands', 'wrist', 'acc.wrist') + (VL.acc.wrist !== 'none' ? sw('Wristband color', 'acc.wristColor') : '') + tiles('Elbow pads', 'elbow', 'acc.elbow') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '')
+    else body = tiles('Gloves', 'onoff', 'acc.gloveOn') + (VL.acc.gloveOn !== false ? sw('Glove color', 'acc.gloves') : '') + tiles('Undershirt', 'shirt', 'acc.shirt') + (VL.acc.shirt && VL.acc.shirt !== 'none' ? sw('Undershirt color', 'acc.shirtColor') : '') + tiles('Arm sleeves', 'sleeves', 'acc.sleeves') + (VL.acc.sleeves === 'one' ? tiles('Arm sleeve side', 'side', 'acc.sleeveSide') : '') + (VL.acc.sleeves !== 'none' ? sw('Sleeve color', 'acc.sleeveColor') : '') + tiles('Leg sleeves', 'legSleeves', 'acc.legSleeves') + (VL.acc.legSleeves === 'one' ? tiles('Leg sleeve side', 'side', 'acc.legSleeveSide') : '') + (VL.acc.legSleeves !== 'none' ? sw('Leg sleeve color', 'acc.legSleeveColor') : '') + tiles('Wristbands', 'wrist', 'acc.wrist') + (VL.acc.wrist !== 'none' ? sw('Wristband color', 'acc.wristColor') : '') + tiles('Elbow pads', 'elbow', 'acc.elbow') + tiles('Hand warmer', 'onoff', 'acc.warmer') + tiles('Towel', 'onoff', 'acc.towel') + (VL.acc.towel ? tiles('Towel placement', 'towelSpot', 'acc.towelSpot') + sw('Towel color', 'acc.towelColor') : '')
       + (P.pos === 'QB' ? '<p class="lk-note">Quarterback tip: a wristband carries your play card.</p>' : P.pos === 'WR' || P.pos === 'CB' ? '<p class="lk-note">Skill-position tip: receivers and corners usually wear sticky gloves and a towel.</p>' : '');
     ov.innerHTML = `<div class="locker${this.hideUI ? ' hide-ui' : ''}">
       <header class="lk-top"><div><div class="lk-eye">Road to the League · your equipment</div><h2>${Road.fullName()} · #${P.num}</h2></div></header>
@@ -28353,7 +28434,7 @@ const Road = {
   },
   blankGear() {
     return { helmet: { visor: 'none', mask: '2bar', bumper: WHITE }, cleats: { style: 'speed', color: BLACK, accent: WHITE, finish: 'matte' },
-      acc: { mouth: 'hang', mouthShape: 'pacifier', mouthColor: 0x8fd3f4, gloves: WHITE, gloveOn: !(this.data && this.data.p && this.data.p.pos === 'QB'), skimask: false, skimaskColor: BLACK, socks: 'solid', sockHeight: 'high', sockColor: WHITE, sockAccent: BLACK, sleeves: 'none', sleeveColor: BLACK, legSleeves: 'none', legSleeveColor: BLACK, wrist: 'none', wristColor: WHITE, elbow: 'none', warmer: false, towel: false, eyeBlack: false, pads: 'standard', fit: 'standard' },
+      acc: { mouth: 'hang', mouthShape: 'pacifier', mouthColor: 0x8fd3f4, gloves: WHITE, gloveOn: !(this.data && this.data.p && this.data.p.pos === 'QB'), skimask: false, skimaskColor: BLACK, socks: 'solid', sockHeight: 'high', sockColor: WHITE, sockAccent: BLACK, sleeves: 'none', sleeveColor: BLACK, legSleeves: 'none', legSleeveColor: BLACK, wrist: 'none', wristColor: WHITE, elbow: 'none', warmer: false, towel: false, shirt: 'none', shirtColor: WHITE, eyeBlack: false, pads: 'standard', fit: 'standard' },
       pants: { length: 'short' }, jersey: { sleeve: 'two' }, brand: 'Ridgeline' };
   },
   /* the player's starting attributes: a position template shaped by his size, plus a hidden ceiling */
@@ -37254,7 +37335,7 @@ const Sandbox = {
 const RING_COLORS = [['red', 'Red', '#e8262d'], ['blue', 'Blue', '#2f7fff'], ['grey', 'Grey', '#9aa0a8'], ['yellow', 'Yellow', '#f2d21b'], ['green', 'Green', '#2fcf5a'],
   ['purple', 'Purple', '#9a4dff'], ['orange', 'Orange', '#ff7a1a'], ['cyan', 'Cyan', '#3fd8ff'], ['pink', 'Pink', '#ff5fb4'], ['white', 'White', '#f4f4f0']];
 /* the scoreboard looks (Mix picks one per game); set from the main-menu settings or a game's options before kickoff */
-const BUG_STYLES = [['mix', 'Mix'], ['classic', 'Classic'], ['cbs', 'Wide'], ['abc', 'Band'], ['nbc', 'Center'], ['fox', 'Split'], ['noon', 'Noon']];
+const BUG_STYLES = [['mix', 'Mix'], ['classic', 'Classic'], ['cbs', 'Wide'], ['abc', 'Band'], ['nbc', 'Center'], ['fox', 'Split'], ['noon', 'Showtime']];
 const RING_DEFAULT = { ringP1: 'red', ringP2: 'blue', ringCpu: 'grey' };
 function ringHex(k) { const key = (typeof Game !== 'undefined' && Game.settings && Game.settings[k]) || RING_DEFAULT[k]; const c = RING_COLORS.find(x => x[0] === key) || RING_COLORS.find(x => x[0] === RING_DEFAULT[k]); return c[2]; }
 function applyRingColors() {
