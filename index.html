@@ -36774,7 +36774,6 @@ const Game = {
       else if (code === (this.settings.camKey || 'KeyV') && !this.attract && this.mode) Cam.cycle();
       else if (code === 'KeyR' && this.match && this.match.phase === 'dead' && !this.attract) Replay.start(null);
       else if (code === 'KeyY' && this.match && this.match.phase === 'presnap' && !this.attract) PlayArt.toggle();
-      else if ((code === 'ArrowLeft' || code === 'ArrowRight') && Cam.canPeek()) Cam.peekStep(code === 'ArrowLeft' ? -1 : 1);
       else if (code === 'KeyU' && this.match && !this.attract && this.humans[0] && this.match.toggleHurry) this.match.toggleHurry(this.humans[0].team);
       else if (code === 'KeyM' && !Sandbox.park) { Sfx.setMuted(!Sfx.muted); UI.banner({ text: '', sub: Sfx.muted ? 'Sound off' : 'Sound on', kind: 'info' }); }
       else if ((code === 'Space' || code === 'Enter') && Replay.active) Replay.stop();
@@ -37119,8 +37118,8 @@ const Cam = {
      the offense: there the picture is shifted up by about the bug's height (eased, and only while this camera
      is driving; any other camera, a replay or a cutscene, gets the picture back unshifted) */
   update(dt) { this._voWant = 0; this.update0(dt); this.viewShift(dt); },
-  /* pre-snap on offense: ← / → swing the look over to the receivers split out on that side (tap the other way to
-     come back to the middle); it centers itself again at the snap */
+  /* pre-snap on offense: hold ← / → and the camera turns (from where it stands) to look across at the receivers
+     split out on that side; let go and it turns back */
   peek: 0, peekK: 0,
   canPeek() {
     const G = Game, m = G.match, h = G.humans[0];
@@ -37128,7 +37127,6 @@ const Cam = {
     if (m.o && m.o.career) return false;
     const md = this.mode(); return md === 'auto' && !(typeof PlayArt !== 'undefined' && PlayArt.on);
   },
-  peekStep(d) { this.peek = clamp(this.peek + d, -1, 1); Sfx.click && Sfx.click(); },
   /* where the receivers on one side of the formation are (as seen from behind the offense) */
   peekTarget(side, F, v, out) {
     const w = Game.world, play = Game.match.play, rgt = this._pr || (this._pr = new V3()); rgt.set(-v.z, 0, v.x);
@@ -37348,14 +37346,14 @@ const Cam = {
       look.copy(F).addScaledVector(v, ahead); look.y = 0.8;
       // looking over at the receivers on one side (pre-snap, ← / →): the look slides onto them and the camera
       // steps a little that way, so the split-out men fill the shot
-      if (!this.canPeek()) this.peek = 0;
-      this.peekK += ((this.peek || 0) - this.peekK) * (1 - Math.exp(-dt * 6));
+      this.peek = this.canPeek() ? (Keys.down.has('ArrowLeft') ? -1 : 0) + (Keys.down.has('ArrowRight') ? 1 : 0) : 0;
+      this.peekK += (this.peek - this.peekK) * (1 - Math.exp(-dt * 7));
       if (Math.abs(this.peekK) > 0.01 && m && m.play) {
         const side = this.peekK > 0 ? 1 : -1, k = Math.abs(this.peekK), T = this._pt || (this._pt = new V3());
         if (this.peekTarget(side, F, v, T)) {
-          const lx = look.x, lz = look.z;
-          look.x += (T.x - lx) * 0.85 * k; look.z += (T.z - lz) * 0.85 * k;
-          pos.x += (T.x - lx) * 0.4 * k; pos.z += (T.z - lz) * 0.4 * k;
+          // only across the field (no moving the camera, no looking deeper): the look slides sideways onto them
+          const rx = -v.z, rz = v.x, lat = (T.x - look.x) * rx + (T.z - look.z) * rz;
+          look.x += rx * lat * 0.9 * k; look.z += rz * lat * 0.9 * k;
         }
       }
     }
@@ -37926,7 +37924,7 @@ const UI = {
       rows = off ? (m.o.career ? [K('', 'snap is automatic')] : [K('Space', 'snap'), K('Tab', 'change play')]) : [K('Space', 'cycle player')];
       if (!off && m.play && m.play.kind === 'fg') rows.push(K(G.keyName(KB1.jump[0]), 'jump to block (as he swings)'));
       if (off) rows.push(K('Y', PlayArt.on ? 'hide play art' : 'play art'));
-      if (off && Cam.canPeek()) rows.push(K('← / →', Cam.peek ? (Cam.peek < 0 ? 'looking left · → back' : 'looking right · ← back') : 'look at your receivers'));
+      if (off && Cam.canPeek()) rows.push(K('hold ← / →', 'look at your receivers'));
       if (off && m.play.call && m.play.call.type === 'pass') rows.push(K('1–5', 'after snap: throw'));
     } else if (m.phase === 'dead') { ctx = 'Whistle'; const cw = Celeb.win && Celeb.win.human && !Celeb.win.used; rows = [K('R', 'replay'), cw ? K(CelebWheel.keyName(G.settings.celebKey || 'KeyC'), 'celebrate') : K(G.keyName(G.settings.camKey || 'KeyV'), 'camera'), K('Esc', 'pause')]; }
     else if (p) {
