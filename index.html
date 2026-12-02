@@ -37103,7 +37103,25 @@ const Cam = {
     out.copy(b.pos); out.y = 0;
     return 'near';
   },
-  update(dt) {
+  /* the scorebug sits at the bottom of a wide screen, right where the quarterback stands in the cameras behind
+     the offense: there the picture is shifted up by about the bug's height (eased, and only while this camera
+     is driving; any other camera, a replay or a cutscene, gets the picture back unshifted) */
+  update(dt) { this._voWant = 0; this.update0(dt); this.viewShift(dt); },
+  viewShift(dt) {
+    const cam = Gfx.camera, W = innerWidth, H = innerHeight;
+    const cur = this._voCur || 0, want = this._voWant || 0;
+    if (!cur && !want) return;
+    let y = cur + (want - cur) * Math.min(1, (dt || 0.016) * 4); if (Math.abs(y - want) < 0.5) y = want;
+    this._voCur = y;
+    if (y < 0.5) { this._voCur = 0; cam.clearViewOffset(); } else cam.setViewOffset(W, H, 0, y, W, H);
+  },
+  bugLift() {
+    const now = performance.now(); if (this._blT && now - this._blT < 400) return this._bl; this._blT = now;
+    const b = $('bug'), H = innerHeight; let v = 0;
+    if (b && !b.hidden && innerWidth >= 900) { const r = b.getBoundingClientRect(); if (r.height && r.top > H * 0.5) v = Math.min(H * 0.2, (H - r.top) * 0.8 + 8); }
+    return (this._bl = v);
+  },
+  update0(dt) {
     const cam = Gfx.camera;
     this.focusOn = false; RoadCtl.update(); ParkLook.update();
     if (Replay.active) { Replay.camera(dt); return; }
@@ -37285,6 +37303,8 @@ const Cam = {
       if (Sandbox.park && ParkLook.locked()) { const pp = this.parkPitch == null ? 0.5 : this.parkPitch; D = 3 + 9 * Math.cos(pp); H = 1.4 + 11 * Math.sin(pp); this.focusOn = true; }
       // behind the offense pre-snap: back and up far enough to see the whole defense across the formation
       if (mode === 'offview' && m && (m.phase === 'presnap' || m.phase === 'call')) { D = 21; H = 10.5; ahead = 6; }
+      // behind the offense (either side of the ball): keep the quarterback clear of the bottom scorebug
+      if ((mode === 'auto' || mode === 'offview') && m && !Sandbox.active && kind !== 'kick' && kind !== 'far' && kind !== 'kickair' && (m.phase === 'presnap' || m.phase === 'call' || m.phase === 'live')) this._voWant = this.bugLift();
       pos.copy(F).addScaledVector(v, -D); pos.y = H; if (!Sandbox.park) pos.z -= F.z * 0.25;
       look.copy(F).addScaledVector(v, ahead); look.y = 0.8;
     }
