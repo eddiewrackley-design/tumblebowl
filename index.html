@@ -14058,7 +14058,9 @@ const Gfx = {
     this.losLine = strip(0x2f7ff0);
     this.fdLine = strip(0xf2d21b);
     const ring = (r, color, op) => { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.78, r, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; this.scene.add(m); return m; };
-    this.ctlRing = [ring(0.6, 0xe8262d, 0.95), ring(0.6, 0x2f7fff, 0.95), ring(0.6, 0x9aa0a8, 0.85)];   // player 1 red, player 2 blue, the CPU grey (the matchup screen's colors)
+    // the controlled player's ring: as big as the ball-carrier marker (which isn't drawn under him: one ring, his color)
+    this.ctlRing = [ring(0.86, 0xe8262d, 0.95), ring(0.86, 0x2f7fff, 0.95), ring(0.86, 0x9aa0a8, 0.85)];
+    for (const r of this.ctlRing) { r.geometry.dispose(); r.geometry = new THREE.RingGeometry(0.72, 0.86, 48); }   // player 1 red, player 2 blue, the CPU grey (the matchup screen's colors)
     this.tgtRing = ring(0.9, 0xffffff, 0.75);
     if (typeof applyRingColors === 'function') applyRingColors();
     // star players: a gold circle on the turf with a five-point star inside it
@@ -36795,7 +36797,7 @@ const Game = {
       const h = b.state === 'held' ? b.holder : null;
       const m = this.match;
       const live = Sandbox.active || (m && m.phase === 'live' && m.play && m.play.live);
-      const showRing = !!(h && !h.ghost && live && !this.attract && w.players.includes(h));
+      const showRing = !!(h && !h.ghost && live && !this.attract && w.players.includes(h) && !(this.humans || []).some(u => u.player === h));
       Gfx.carrierRing.visible = showRing;
       if (showRing) {
         Gfx.carrierRing.position.set(h.pos.x, 0.022, h.pos.z);
