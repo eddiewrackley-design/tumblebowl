@@ -1499,7 +1499,7 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-helm.spinD img, .mu-helm.spinD svg { animation: muSpinD 0.5s cubic-bezier(.2,.8,.3,1); } .mu-helm.spinU img, .mu-helm.spinU svg { animation: muSpinU 0.5s cubic-bezier(.2,.8,.3,1); }
 @keyframes muSpinD { from { transform: rotateY(-100deg) translateY(-20px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes muSpinU { from { transform: rotateY(100deg) translateY(20px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
-.mu-name { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 17vh, 150px) + 48px); display: flex; align-items: center; gap: 12px; }
+.mu-name { position: absolute; left: 0; right: 0; bottom: calc(clamp(96px, 17vh, 150px) + 66px); display: flex; align-items: center; gap: 12px; }
 .mu-half.away .mu-name { justify-content: flex-end; padding-right: 6%; } .mu-half.home .mu-name { flex-direction: row-reverse; justify-content: flex-end; padding-left: 6%; }
 .mu-name b { display: block; font: 900 clamp(40px, 5.4vw, 76px)/0.9 "Big Shoulders Display", Impact, sans-serif; text-shadow: 0 3px 14px rgba(0,0,0,0.45); }
 .mu-name em { display: block; font: 900 clamp(18px, 2.2vw, 30px)/1 "Big Shoulders Display", Impact, sans-serif; font-style: normal; text-transform: uppercase; }
@@ -1528,8 +1528,9 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .mu-half.away .mu-tip { text-align: right; padding-right: 6%; } .mu-half.home .mu-tip { text-align: left; padding-left: 6%; padding-right: 4%; }
 @media (max-height: 520px) { .mu-tip { display: none; } }
 .mu-head { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.45); padding: 3px 9px 3px 5px; border-radius: 999px; font-size: 12px; letter-spacing: 0.08em; }
-.mu-enter { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border: 0; border-radius: 6px; background: #f2d21b; color: #111; font: 900 13px/1 var(--f-display, system-ui); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.18); pointer-events: auto; animation: muEnterPulse 1.6s ease-in-out infinite; }
-.mu-enter kbd { font: 900 12px/1 var(--f-display, system-ui); background: #111; color: #f2d21b; padding: 5px 8px; border-radius: 4px; letter-spacing: .08em; }
+.mu-enter { display: inline-flex; align-items: center; gap: 12px; padding: 8px 22px 8px 8px; border: 0; border-radius: 9px; background: #f2d21b; color: #111; font: 900 22px/1 var(--f-display, system-ui); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.18); pointer-events: auto; animation: muEnterPulse 1.6s ease-in-out infinite; }
+.mu-enter kbd { font: 900 17px/1 var(--f-display, system-ui); background: #111; color: #f2d21b; padding: 8px 12px; border-radius: 6px; letter-spacing: .08em; }
+@media (max-height: 560px), (max-width: 700px) { .mu-enter { font-size: 16px; padding: 6px 14px 6px 6px; gap: 9px; } .mu-enter kbd { font-size: 13px; padding: 6px 9px; } }
 .mu-enter:hover { filter: brightness(1.08); } .mu-enter:active { transform: translateY(1px); }
 @keyframes muEnterPulse { 0%, 100% { box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.18), 0 0 0 0 rgba(242,210,27,.55); } 50% { box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.18), 0 0 0 7px rgba(242,210,27,0); } }
 @media (prefers-reduced-motion: reduce) { .mu-enter { animation: none; } }
@@ -29639,7 +29640,8 @@ const Road = {
     L.players = { [R.slot]: this.personalGear() };
     L.pants.length = this.data.gear.pants.length || 'short';
     const opp = Gear.contrastFor(oppDef, L);
-    return { mode: 'career', humans: [{ team: 0, dev: Game.devs.kb1, label: 'P1' }], qLen: opts.qLen || 3, difficulty: diff, weather: opts.weather || 'clear', night: opts.night !== false,
+    const qLen = opts.qLen || (Game.settings.road && Game.settings.road.qLen) || 3;
+    return { mode: 'career', humans: [{ team: 0, dev: Game.devs.kb1, label: 'P1' }], qLen, difficulty: diff, weather: opts.weather || 'clear', night: opts.night !== false,
       teamDefs: defs, looks: [L, opp], home: home ? 0 : 1, road: true,
       career: { team: 0, pos: P.pos, unit: R.unit, week: opts.week || 1, ovr: clamp((teamDef.rating - oppDef.rating) / 40 + 0.5, 0.2, 0.8), share: opts.share == null ? 1 : opts.share, backup: opts.backup || null, callOvr: this.ovr() } };
   },
@@ -36459,7 +36461,7 @@ const ParkLook = {
     if (this.locked() && !this.where() && !RoadCtl.lockOn) { try { document.exitPointerLock(); } catch (_) {} }
   },
 };
-const ROAD_DEFAULTS = { sens: 1, dist: 1, invert: false, lockKey: 'ControlLeft' };
+const ROAD_DEFAULTS = { sens: 1, dist: 1, invert: false, lockKey: 'ControlLeft', qLen: 3 };
 const RoadCtl = {
   yaw: 0, pitch: 0.3, zoom: 1, lockOn: false, userT: -99, drag: null, tgt: null, inited: false, lastPlay: null, jumpReadyT: 0,
   S() { const G = Game.settings; G.road = Object.assign({}, ROAD_DEFAULTS, G.road || {}); return G.road; },
@@ -36577,8 +36579,25 @@ const RoadCtl = {
       + `<p class="snote">Left Shift sprint · ${this.keyLabel(S.lockKey)} Shift Lock · Space jump (on a route before the throw: call for the ball) · right-drag or the right stick turns the camera · scroll zooms</p>
       <div class="sacts"><button class="ghost sm" id="rReset">Restore Road defaults</button></div>`;
   },
+  /* the game options for Road to the League games (shown on the Road tab when the settings are Road's) */
+  gamesHtml(seg, srow, sgroup) {
+    const G = Game, S = this.S(), P = typeof Road !== 'undefined' && Road.data && Road.data.p;
+    const inGame = G.mode === 'career' && G.match && !G.attract, next = inGame ? 'Starts with your next game' : '';
+    return sgroup('Games', srow('Quarter length', seg('rQLen', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['8', '8 min']], String(S.qLen || 3)), next || 'Minutes in each quarter of your games')
+        + (P ? srow('Difficulty', seg('rDiff', [['rookie', 'Rookie'], ['pro', 'Pro'], ['allpro', 'All-Pro']], P.diff || 'pro'), (next ? next + ' · ' : '') + 'Tougher opponents still play tougher on top of it') : '')
+        + srow('Tackle battles', seg('pBat', [['1', 'Mash to win'], ['0', 'Automatic']], G.settings.battles !== false ? '1' : '0'), 'Mash when you\'re wrapped up, or let the ratings decide')
+        + srow('Jump balls', seg('pJb', [['1', 'Mash to win'], ['0', 'Automatic']], G.settings.jumpBalls !== false ? '1' : '0'))
+        + srow('Jump-ball CPU', seg('pJbC', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['elite', 'Elite']], G.settings.jbCpu || 'normal'), 'How hard the CPU contests'))
+      + sgroup('Presentation', srow('Scoreboard', seg('pBug', BUG_STYLES, G.settings.bugStyle || 'mix'), 'Mix: a different broadcast look each game')
+        + srow('Auto replays', seg('pRep', [['1', 'On'], ['0', 'Off']], G.autoReplay ? '1' : '0'))
+        + srow('Sideline cutscenes', seg('pCut', [['on', 'On'], ['off', 'Off']], G.settings.cutscenes === false ? 'off' : 'on'))
+        + srow('Celebration wheel', seg('pCw', [['1', 'On'], ['0', 'Off']], G.settings.celebWheel !== false ? '1' : '0'))
+        + srow('Your circle', seg('pRing1', RING_COLORS.map(([k, l, h]) => [k, `<i class="rc-dot" style="background:${h}"></i>${l}`]), G.settings.ringP1 || 'red')));
+  },
   wire(bind) {
     const S = this.S();
+    bind('rQLen', v => { S.qLen = +v; this.save(); });
+    bind('rDiff', v => { const P = Road.data && Road.data.p; if (P) { P.diff = v; Road.save(); } });
     bind('rFocus', v => { Cam.setCareer(v === '1' ? 'focus' : 'player'); if (v !== '1' && this.lockOn) this.setLock(false); });
     bind('rLock', v => { if (this.active()) this.setLock(v === '1'); else this.lockOn = false; });
     bind('rLockK', v => { S.lockKey = v; this.save(); });
@@ -38934,7 +38953,13 @@ const UI = {
     if ($('gearBtn')) return;
     const b = document.createElement('button'); b.id = 'gearBtn'; b.className = 'gearbtn'; b.setAttribute('aria-label', 'Settings'); b.title = 'Settings';
     b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-    b.onclick = (e) => { e.stopPropagation(); Sfx.init && Sfx.init(); if (Game.paused) { this.togglePause(); return; } this.togglePause(!!Game.attract || !Game.mode); };
+    b.onclick = (e) => {
+      e.stopPropagation(); Sfx.init && Sfx.init();
+      if (Game.paused) { this.togglePause(); return; }
+      // in a mode's own menus the gear opens that mode's settings
+      if ((!Game.mode || Game.attract) && typeof DynUI !== 'undefined' && DynUI.el && !DynUI.el.hidden && typeof Dynasty !== 'undefined' && Dynasty.D) { DynUI.tab = 'settings'; DynUI.hub(); return; }
+      this.togglePause(!!Game.attract || !Game.mode);
+    };
     document.body.appendChild(b);
   },
   togglePause(asSettings) {
@@ -38948,8 +38973,14 @@ const UI = {
     const TABS = [['game', 'Gameplay'], ['cam', 'Camera'], ['gfx', 'Graphics'], ['audio', 'Audio'], ['keys', 'Keyboard'], ['pad', 'Controller'], ['road', 'Road to the League']];
     // settings from the main menu carry everything; in a game only what applies to that game's mode (no Road to the
     // League settings outside a Road to the League game; the scoreboard is picked before kickoff)
-    const showTab = (k) => k !== 'road' || asSettings || G.mode === 'career';
-    const tab = TABS.some(t => t[0] === this.setTab && showTab(t[0])) ? this.setTab : 'game';
+    // in Road to the League (its menus or one of its games) the settings are Road's: its own tab carries the game
+    // options (quarter length, difficulty, battles, replays) and the camera, plus the device tabs that apply everywhere
+    const roadCtx = G.mode === 'career' || ((!G.mode || G.attract) && typeof RoadUI !== 'undefined' && RoadUI.el && !RoadUI.el.hidden);
+    const showTab = roadCtx ? (k) => k !== 'game' && k !== 'cam' : (k) => k !== 'road' || asSettings || G.mode === 'career';
+    if (roadCtx && this._roadCtx !== true) this.setTab = 'road';
+    this._roadCtx = roadCtx;
+    const tab = TABS.some(t => t[0] === this.setTab && showTab(t[0])) ? this.setTab : roadCtx ? 'road' : 'game';
+    if (roadCtx) { const i = TABS.findIndex(t => t[0] === 'road'); TABS.unshift(TABS.splice(i, 1)[0]); }
     const panes = {
       game: sgroup('Battles', srow('Tackle battles', seg('pBat', [['1', 'Mash to win'], ['0', 'Automatic']], G.settings.battles !== false ? '1' : '0'), 'Mash when you\'re wrapped up, or let the ratings decide')
           + srow('Jump balls', seg('pJb', [['1', 'Mash to win'], ['0', 'Automatic']], G.settings.jumpBalls !== false ? '1' : '0'))
@@ -38984,9 +39015,10 @@ const UI = {
           + srow('Quick celebration', seg('pCq', [['KeyX', 'X'], ['KeyZ', 'Z'], ['KeyY', 'Y']], G.settings.celebQuick || 'KeyX')))
         + `<div class="sacts"><button class="ghost sm" id="pCtlView2">See every control</button></div>`,
       pad: PadCfg.html(seg),
-      road: RoadCtl.html(seg),
+      road: (roadCtx ? RoadCtl.gamesHtml(seg, srow, sgroup) : '') + RoadCtl.html(seg),
     };
-    const head = asSettings ? `<h2>Settings</h2><p class="sub">Saved on this device</p>` : `<h2>Paused</h2><p class="sub">${G.mode === 'sandbox' ? 'Physics sandbox' : G.match ? `${G.match.teamDefs[0].abbr} ${G.match.score[0]} – ${G.match.score[1]} ${G.match.teamDefs[1].abbr}` : ''}</p>
+    if (roadCtx) { panes.game = ''; panes.cam = ''; }   // their rows live on the Road tab (no doubled ids)
+    const head = asSettings ? `<h2>${roadCtx ? 'Road to the League settings' : 'Settings'}</h2><p class="sub">Saved on this device</p>` : `<h2>Paused</h2><p class="sub">${G.mode === 'sandbox' ? 'Physics sandbox' : G.match ? `${G.match.teamDefs[0].abbr} ${G.match.score[0]} – ${G.match.score[1]} ${G.match.teamDefs[1].abbr}` : ''}</p>
       <div class="pacts"><button class="go" id="pRes">Resume</button><button class="ghost" id="pRst">Restart</button><button class="ghost" id="pQuit">Quit to menu</button></div><h3 class="shd">Settings</h3>`;
     ov.innerHTML = `<div class="sheet set2"><div class="shead">${head}</div>
       <nav class="stabs" role="tablist">${TABS.filter(t => showTab(t[0])).map(([k, n]) => `<button role="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}">${n}</button>`).join('')}</nav>
