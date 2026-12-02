@@ -1434,6 +1434,17 @@ input[type=range] { width: 100%; accent-color: var(--yellow); pointer-events: au
 .sp-rule { height: 5px; width: min(420px, 70%); background: var(--yellow); border-radius: 3px; transform: scaleX(0); animation: spRule 0.5s 2.1s cubic-bezier(.2,.8,.2,1) forwards; box-shadow: 0 0 24px rgba(242,210,27,0.45); }
 @keyframes spRule { to { transform: scaleX(1); } }
 .sp-tag { color: #d7ddd6; font-size: clamp(15px, 1.8vw, 18px); margin: 16px 0 22px; opacity: 0; animation: spFade 0.6s 2.3s ease forwards; }
+/* the first-visit note: desktop heads-up */
+#firstNote { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 16px; background: rgba(5,8,12,0.78); backdrop-filter: blur(3px); animation: fnIn .25s ease-out both; }
+#firstNote.out { animation: fnOut .25s ease-in both; }
+@keyframes fnIn { from { opacity: 0; } to { opacity: 1; } } @keyframes fnOut { from { opacity: 1; } to { opacity: 0; } }
+#firstNote .fn-card { width: min(520px, 100%); background: #11161d; border: 1px solid rgba(255,255,255,0.12); border-top: 4px solid #f2d21b; border-radius: 10px; padding: 22px 24px 20px; color: #e8ebef; box-shadow: 0 24px 60px rgba(0,0,0,0.55); }
+#firstNote .fn-badge { display: inline-flex; align-items: center; gap: 10px; font: 900 28px/1 var(--f-display, system-ui); letter-spacing: .08em; color: #f2d21b; }
+#firstNote .fn-ico { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f2d21b; color: #111; font: 900 20px/1 var(--f-display, system-ui); }
+#firstNote .fn-lead { margin: 14px 0 10px; font-size: 16px; line-height: 1.5; }
+#firstNote .fn-warn { margin: 0 0 10px; padding: 10px 12px; border-radius: 6px; background: rgba(242,90,60,0.14); border: 1px solid rgba(242,90,60,0.55); color: #ffb3a1; font: 800 15px/1.35 var(--f-body, system-ui); letter-spacing: .03em; }
+#firstNote .fn-body { margin: 0 0 18px; font-size: 14px; line-height: 1.55; color: #b9c0c9; }
+#firstNote .fn-ok { width: 100%; font-size: 18px; padding: 12px 16px; }
 .sp-start { width: min(300px, 80vw); margin-top: 0; font-size: 30px; padding: 14px 18px; opacity: 0; transform: translateY(12px); animation: spUp 0.5s 2.5s ease forwards, spPulse 1.8s 3.1s ease-in-out infinite; }
 @keyframes spUp { to { opacity: 1; transform: none; } }
 @keyframes spPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,210,27,0.55); } 50% { box-shadow: 0 0 0 12px rgba(242,210,27,0); } }
@@ -23066,6 +23077,45 @@ const Custom = {
    ============================================================ */
 
 /* ---------------- splash ---------------- */
+/* the first thing a new player sees: a heads-up that the game is built for desktop and that the mobile and
+   controller controls are still being worked on. Shown once (saved with the settings), over the title screen. */
+const FirstNote = {
+  open: false,
+  needed() { try { return !(Game.settings && Game.settings.desktopNote); } catch (e) { return true; } },
+  show() {
+    if (this.open || !this.needed()) return;
+    const el = this.el = document.createElement('div');
+    el.id = 'firstNote'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'fnTitle');
+    el.innerHTML = `<div class="fn-card">
+        <div class="fn-badge" id="fnTitle"><span class="fn-ico" aria-hidden="true">!</span>NOTE</div>
+        <p class="fn-lead">Heads up: <b>Tumble Bowl is designed for desktop</b>, played with a keyboard and mouse.</p>
+        <p class="fn-warn">MOBILE AND CONTROLLER CONTROLS ARE STILL UNDER DEVELOPMENT.</p>
+        <p class="fn-body">They still need work: some buttons, menus and moves may not respond or feel right yet. For the best experience, play on a computer with a keyboard.</p>
+        <button class="go fn-ok" id="fnOk">Got it</button>
+      </div>`;
+    document.body.appendChild(el);
+    this.open = true;
+    const done = () => this.close();
+    el.querySelector('#fnOk').onclick = done;
+    this._key = (e) => { if (!this.open) return; e.stopPropagation(); if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter' || e.code === 'Escape') { e.preventDefault(); done(); } };
+    window.addEventListener('keydown', this._key, true);
+    setTimeout(() => { const b = el.querySelector('#fnOk'); if (b && this.open) b.focus({ preventScroll: true }); }, 50);
+    // a controller's A or Start dismisses it too (once released, so the same press doesn't also start the game)
+    this._pad = setInterval(() => {
+      if (!this.open || !navigator.getGamepads) return;
+      for (const gp of navigator.getGamepads()) if (gp && gp.buttons && ((gp.buttons[0] && gp.buttons[0].pressed) || (gp.buttons[9] && gp.buttons[9].pressed))) { this.padHeld = true; return; }
+      if (this.padHeld) done();
+    }, 60);
+  },
+  close() {
+    if (!this.open) return;
+    this.open = false; clearInterval(this._pad);
+    window.removeEventListener('keydown', this._key, true);
+    try { Game.settings.desktopNote = true; Game.saveSettings(); } catch (e) {}
+    if (this.el) { this.el.classList.add('out'); setTimeout(() => { if (this.el) this.el.remove(); this.el = null; }, 260); }
+    if (typeof Splash !== 'undefined' && Splash.open) { Splash.t0 = performance.now(); setTimeout(() => { const b = $('spStart'); if (b && Splash.open) b.focus({ preventScroll: true }); }, 300); }
+  },
+};
 const Splash = {
   el: null, open: false,
   show() {
@@ -23095,16 +23145,17 @@ const Splash = {
     el.addEventListener('pointerdown', (e) => { if (e.target.id !== 'spStart') el.classList.add('done'); });
     $('spStart').onclick = () => this.start();
     this._key = (e) => {
-      if (!this.open) return;
+      if (!this.open || FirstNote.open) return;   // the heads-up note on top takes the keys
       if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); if (el.classList.contains('done') || this.ready()) this.start(); else el.classList.add('done'); }
     };
     window.addEventListener('keydown', this._key, true);
-    setTimeout(() => { if (this.open) $('spStart').focus({ preventScroll: true }); }, 2700);
+    setTimeout(() => { if (this.open && !FirstNote.open) $('spStart').focus({ preventScroll: true }); }, 2700);
+    FirstNote.show();   // a new player's first look: the desktop heads-up, on top of the title
   },
   ready() { return this.el && (this.el.classList.contains('done') || performance.now() - this.t0 > 2600); },
   /* gamepad A / Start also starts */
   pollPad() {
-    if (!this.open || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    if (!this.open || FirstNote.open || typeof navigator === 'undefined' || !navigator.getGamepads) return;
     for (const gp of navigator.getGamepads()) if (gp && gp.buttons && ((gp.buttons[0] && gp.buttons[0].pressed) || (gp.buttons[9] && gp.buttons[9].pressed))) { this.start(); return; }
   },
   start() {
