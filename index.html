@@ -19301,7 +19301,7 @@ const Gear = {
      eyes. With the mouthpiece in (down = true) it's pulled down under his chin: the face is open from the brows to
      the jaw and the fabric bunches in a roll round the chin and neck. */
   skiGeo(down, cap) {
-    return this.geo('ski4|' + (down ? 1 : 0) + (cap ? 'c' : ''), () => {
+    return this.geo('ski8|' + (down ? 1 : 0) + (cap ? 'c' : ''), () => {
       // the hood over the skull, with the face window cut out of it
       const hood = new THREE.SphereGeometry(1, 56, 40).toNonIndexed(); hood.applyMatrix4(this.M(0, 0.06, -0.04, 0, 0, 0, 0.87, 0.98, 0.99));
       const P = hood.attributes.position.array, keep = [];
@@ -19314,9 +19314,14 @@ const Gear = {
       // the hood over the skull only shows with the helmet off (it's bigger than the inside of a shell); with the helmet
       // on, the face and neck part is what you see through the facemask and under the rim
       if (cap) return this.merge([[H2, this.M()]]);
-      const parts = [[new THREE.CylinderGeometry(0.62, 0.7, 0.62, 18, 1, true), this.M(0, -0.9, 0.04)]];
-      if (!down) parts.push([new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, Math.PI * 0.515, Math.PI * 0.485), this.M(0, -0.2, 0.2, 0, 0, 0, 0.85, 0.89, 0.83)]);   // over the nose, cheeks, mouth and jaw, up to just under the eyes
-      else parts.push([new THREE.TorusGeometry(0.66, 0.11, 8, 28), this.M(0, -0.9, 0.12, Math.PI / 2 + 0.3, 0, 0, 1.02, 1.1, 1)]);   // rolled down under the chin
+      // (the neck itself is wrapped in the mask's fabric by the neck limb, so there's no separate collar here)
+      const parts = [];
+      if (!down) parts.push([new THREE.SphereGeometry(1, 24, 14, Math.PI * 0.06, Math.PI * 0.88, Math.PI * 0.515, Math.PI * 0.485), this.M(0, -0.2, 0.2, 0, 0, 0, 0.85, 0.89, 0.83)]);   // over the nose, cheeks, mouth and jaw, up to just under the eyes
+      else {
+        // pulled down to just under his mouth: the chin and jaw stay covered, the top edge folded over in a soft roll
+        parts.push([new THREE.SphereGeometry(1, 24, 10, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.672, Math.PI * 0.328), this.M(0, -0.22, 0.2, 0, 0, 0, 0.87, 0.9, 0.93)]);
+        parts.push([new THREE.SphereGeometry(1, 24, 3, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.66, Math.PI * 0.045), this.M(0, -0.22, 0.2, 0, 0, 0, 0.9, 0.91, 0.97)]);
+      }
       return this.merge(parts);
     });
   },
