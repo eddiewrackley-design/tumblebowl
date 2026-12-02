@@ -37117,11 +37117,14 @@ const Cam = {
     this._voCur = y;
     if (y < 0.5) { this._voCur = 0; cam.clearViewOffset(); } else cam.setViewOffset(W, H, 0, y, W, H);
   },
-  bugLift() {
-    const now = performance.now(); if (this._blT && now - this._blT < 400) return this._bl; this._blT = now;
-    const b = $('bug'), H = innerHeight; let v = 0;
-    if (b && !b.hidden && innerWidth >= 900) { const r = b.getBoundingClientRect(); if (r.height && r.top > H * 0.5) v = Math.min(H * 0.2, (H - r.top) * 0.8 + 8); }
-    return (this._bl = v);
+  bugLift(pre) {
+    const now = performance.now(); if (!(this._blT && now - this._blT < 400)) { this._blT = now;
+      const b = $('bug'), H = innerHeight; let v = 0;
+      if (b && !b.hidden && innerWidth >= 900) { const r = b.getBoundingClientRect(); if (r.height && r.top > H * 0.5) v = H - r.top; }
+      this._bl = v; }
+    const H = innerHeight, v = this._bl || 0; if (!v) return 0;
+    // before the snap the whole backfield (the quarterback and the back behind him) has to clear it
+    return pre ? Math.min(H * 0.34, v * 1.45 + 44) : Math.min(H * 0.24, v * 1.0 + 16);
   },
   update0(dt) {
     const cam = Gfx.camera;
@@ -37306,7 +37309,7 @@ const Cam = {
       // behind the offense pre-snap: back and up far enough to see the whole defense across the formation
       if (mode === 'offview' && m && (m.phase === 'presnap' || m.phase === 'call')) { D = 21; H = 10.5; ahead = 6; }
       // behind the offense (either side of the ball): keep the quarterback clear of the bottom scorebug
-      if ((mode === 'auto' || mode === 'offview') && m && !Sandbox.active && kind !== 'kick' && kind !== 'far' && kind !== 'kickair' && (m.phase === 'presnap' || m.phase === 'call' || m.phase === 'live')) this._voWant = this.bugLift();
+      if ((mode === 'auto' || mode === 'offview') && m && !Sandbox.active && kind !== 'kick' && kind !== 'far' && kind !== 'kickair' && (m.phase === 'presnap' || m.phase === 'call' || m.phase === 'live')) this._voWant = this.bugLift(m.phase !== 'live');
       pos.copy(F).addScaledVector(v, -D); pos.y = H; if (!Sandbox.park) pos.z -= F.z * 0.25;
       look.copy(F).addScaledVector(v, ahead); look.y = 0.8;
     }
