@@ -877,6 +877,18 @@ body:not(:has(#ovMenu:not([hidden]))) .tb-chip { display: none; }
   .bug[data-sty="noon"] .pst b { font-weight: 600; } .bug[data-sty="noon"] .pst span { font-size: 15px; opacity: .92; }
 }
 .bug .pst { display: none; }
+/* the penalty card: a broadcast flag graphic sliding up over the scoreboard */
+#penCard { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); z-index: 40; display: flex; align-items: stretch; transform: translate(-50%, 30px); opacity: 0; pointer-events: none; }
+
+#penCard .pc-flag { width: 58px; background: #f6d21a; position: relative; clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%); }
+#penCard .pc-flag::after { content: ""; position: absolute; left: 18px; top: 50%; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: #d9b70c; box-shadow: inset -3px -3px 0 rgba(0,0,0,.15); }
+#penCard .pc-body { box-shadow: 0 10px 22px rgba(0,0,0,.5); background: linear-gradient(180deg, #16181c, #0b0c0e); border-top: 3px solid #f6d21a; padding: 8px 18px 9px 14px; min-width: 360px; margin-left: -6px; }
+#penCard .pc-k { font: 800 11px/1 var(--f-body, sans-serif); letter-spacing: .2em; color: #f6d21a; }
+#penCard .pc-t { font: 900 26px/1.05 "Oswald", var(--f-display), sans-serif; letter-spacing: .02em; color: #fff; margin: 4px 0 6px; }
+#penCard .pc-s { display: flex; align-items: center; gap: 12px; font: 600 14px/1 var(--f-body, sans-serif); color: #d8dbe0; text-transform: uppercase; letter-spacing: .04em; }
+#penCard .pc-team { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; background: var(--tc); color: #fff; font-weight: 800; border-radius: 2px; }
+#penCard .pc-team svg { width: 22px; height: 22px; }
+@media (max-width: 899px) { #penCard { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 96px); } #penCard .pc-body { min-width: 0; } #penCard .pc-t { font-size: 19px; } }
 @keyframes emSwag { 0% { transform: translateY(-60%) rotate(-10deg) scale(1); } 30% { transform: translateY(-66%) rotate(-22deg) scale(1.18); } 60% { transform: translateY(-58%) rotate(-4deg) scale(.98); } 100% { transform: translateY(-60%) rotate(-10deg) scale(1); } }
 @keyframes emSwagR { 0% { transform: translateY(-60%) rotate(10deg) scale(1); } 30% { transform: translateY(-66%) rotate(22deg) scale(1.18); } 60% { transform: translateY(-58%) rotate(4deg) scale(.98); } 100% { transform: translateY(-60%) rotate(10deg) scale(1); } }
 @keyframes pstIn { from { opacity: 0; clip-path: inset(0 0 0 100%); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
@@ -4609,6 +4621,14 @@ class World {
     if (!c.hasBall || c.fumbleImmune > 0) return;
     let p = Math.max(0, dv - 2.6) * 0.075 * (1.25 - c.sec * (c.showboat ? 0.78 : 1)) * (o && o.blind ? 1.6 : 1) * (2 - this.env.ballGrip) * (c.protect ? 0.55 : 1);  // two hands on it in traffic
     if (hitter && hitter.is('tackle')) p *= 1.15;
+    // hit as the ball arrives (he's still bringing it in): it's not tucked yet. More so over the middle, and an
+    // All-Pro hitter times it better
+    if (this.lastCatch && this.lastCatch.p === c && this.time - this.lastCatch.t < 0.45) {
+      p *= 1.6;
+      const m = typeof Game !== 'undefined' && Game.match, pl = m && m.play;
+      if (pl && pl.ballZ != null && Math.abs(c.pos.z - pl.ballZ) < 8) p *= 1.2;
+      if (hitter && pl && pl.diffFor && pl.diffFor(hitter) === DIFFICULTY.allpro) p *= 1.25;
+    }
     if (chance(Math.min(0.35, p))) this.fumble(c, hitter);
   }
   fumble(c, hitter) {
@@ -5046,7 +5066,7 @@ class World {
     // base risk from the player's hands; the intended receiver of a pass has the timing on his side
     // a defender who has read the throw and is playing it (reaching, or the human pressed catch) is set up like a
     // receiver, just with worse hands; only a ball he never saw coming is the hard, fumbled kind
-    let risk = kickBall && expecting ? 0.012 + 0.06 * (1 - p.hands) : defending ? (expecting ? 0.05 + 0.15 * (1 - p.hands) : 0.2 + 0.25 * (1 - p.hands)) : expecting ? 0.02 + 0.13 * (1 - p.hands) : 0.12 + 0.35 * (1 - p.hands);
+    let risk = kickBall && expecting ? 0.012 + 0.06 * (1 - p.hands) : defending ? (expecting ? 0.13 + 0.22 * (1 - p.hands) : 0.3 + 0.3 * (1 - p.hands)) : expecting ? 0.02 + 0.13 * (1 - p.hands) : 0.12 + 0.35 * (1 - p.hands);
     // placement: in the chest/hands window is easy, a fingertip ball at full stretch is not
     const rel = dist / H;
     risk *= 1 + (kickBall ? 3.5 : expecting ? 5 : 7) * Math.pow(Math.max(0, rel - 0.5), 1.4);   // a returner settles under a kick and cradles it   // hands reach ~0.5 H from the chest without stretching
@@ -5059,13 +5079,23 @@ class World {
     let contested = null, cd = 9;
     for (const o of this.players) {
       if (o.team === p.team || o.state !== 'up' || o.ghost) continue;
-      const d = hdist(o.pos, p.pos); if (d < 1.3 && d < cd) { cd = d; contested = o; }
+      const d = hdist(o.pos, p.pos); if (d < (defending ? 1.3 : 1.5) && d < cd) { cd = d; contested = o; }
     }
     if (!contested && expecting && !defending && !kickBall) risk *= 0.6;   // wide open and looking it in: he catches it
     if (contested) {
       // a defender who beat the receiver to the ball only has to hold on (the receiver's hands in there make it a little harder)
       if (defending) risk *= (contested.is('reach') || contested.is('catch') ? 1.5 : 1.2);
-      else risk *= (contested.is('swat') || contested.is('reach') || contested.is('catch') ? 3.2 : 2.0) * (1.3 - 0.3 * clamp(cd / 1.3, 0, 1));
+      else {
+        // a receiver with a defender on him has to win the ball: a man playing the ball (hands up, swatting, going for
+        // it) is the hardest, a man in phase (hip to hip) is hard, one trailing a step is a nuisance. A good cover man
+        // makes it harder still; a defender who never turned to find the ball barely matters.
+        const playing = contested.is('swat') || contested.is('reach') || contested.is('catch') || contested.swatIntent;
+        const cov = clamp((contested.aware == null ? 0.6 : contested.aware) * 0.55 + (contested.agility == null ? 0.6 : contested.agility) * 0.45, 0.3, 1);
+        const looking = contested.fwd ? contested.fwd(new V3()).dot(new V3().subVectors(b.pos, contested.pos).setY(0).normalize()) > -0.2 : true;
+        let k = playing ? 7 : cd < 0.9 ? 4 : 2.4;
+        if (!looking && !playing) k *= 0.7;
+        risk *= k * (0.7 + 0.6 * cov) * (1.3 - 0.3 * clamp(cd / 1.5, 0, 1));
+      }
       if (!defending) risk *= (starOf(p, 'contested') || 1) * (starOf(contested, 'pbu') || 1);   // a star receiver wins these; a star corner breaks more of them up
     }
     if (defending) risk *= starOf(p, 'intRisk') || 1;   // a star corner holds on to more picks
@@ -5127,6 +5157,7 @@ class World {
             const swT = p.human && p.human.swatPress != null && this.time - p.human.swatPress < 0.35 ? 0.15 : 0;   // a well-timed swat button (the Park)
             if (chance(0.55 + 0.35 * p.aware + (starOf(p, 'swat') || 0) + swT)) { this.swat(p); continue; }
           }
+          if (defending0(b, p) && typeof DPI !== 'undefined' && DPI.flagged()) { this.swat(p); continue; }   // the flag's down on his team: no pick
           const { pr, contested } = this.catchChance(p, b);
           if (this.debugCatch) this.debugCatch(p, b, pr, d);
           if (chance(pr)) {
@@ -5151,6 +5182,11 @@ class World {
             b.tipped = true;
             b.L.add(new V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(0.05));
             b.lastToucher = p;
+            // knocked loose by the man on him: his arm comes across the receiver's hands (one-handed or two)
+            if (contested && !defending0(b, p) && contested.state === 'up' && !contested.is('swat') && !contested.diving && hdist(contested.pos, p.pos) < 1.4) {
+              contested.startAct('swat', 0.32, { target: b.pos.clone(), one: chance(0.55) ? (chance(0.5) ? 1 : -1) : 0 });
+              if (contested.y === 0 && b.pos.y > 1.9 * (contested.H || 1.85) * 0.62 && chance(0.6)) contested.jump(0.8);
+            }
             Bus.emit('drop', { p, contested: !!contested, by: contested, kind: b.kind });
           }
           continue;
@@ -6443,6 +6479,186 @@ Object.assign(World.prototype, {
 /* the timing cue: for a human defender closing on the ball, a faint ring around the target shrinks onto a
    fixed inner ring as the moment approaches; it lines up (and turns gold) in the perfect window. Hidden when
    the hit isn't available (cooldown, on the ground, already mid-shoulder) or he isn't closing. */
+/* ---------------- defensive pass interference ----------------
+   While a pass is in the air, a defender who takes a receiver's chance at the ball away with real contact before
+   it gets there (dives or runs through him, knocks him down, hangs on to him and stops his route) has
+   interfered. Playing the ball is legal: a man going for it (hands up, swatting, eyes on it) who bumps him on the
+   way is incidental contact, and nothing behind the line counts. The nearest official throws his flag where it
+   happened; when the pass ends (incomplete or picked off, or caught short of what the penalty would give) the
+   play is blown dead and the college rule applies: 15 yards from the line of scrimmage, or the spot of the foul if
+   that's closer, and an automatic first down. A completion past that spot (or a touchdown) is the offense's to
+   keep: it declines. */
+const DPI = {
+  flag: null,
+  flagged() { const m = typeof Game !== 'undefined' && Game.match; return !!(m && m.play && m.play.dpi); },
+  step(w, play, dt) {
+    const b = w.ball;
+    if (play.dpi || !play.thrown || play.twoPoint || play.pat || play.caught || b.state !== 'air' || b.kind !== 'pass' || (Game.match && Game.match.o && (Game.match.o.park || Game.match.o.practice))) return;
+    const cp = play.cp || (b.catchPoint && b.catchPoint(1.3)); if (!cp || !cp.p) return;
+    if (cp.t < 0.12) return;   // it's there: contact now is part of the catch
+    const crew = play._crew || [];
+    for (const r of play.offPlayers) {
+      if (r.ghost || r.hasBall || !(r === b.target || hdist(r.pos, cp.p) < 6)) continue;
+      if ((r.pos.x - play.losX) * play.dir < 1) continue;   // behind (or right at) the line: no interference
+      for (const d of play.defPlayers) {
+        if (d.ghost) continue;
+        const dd = hdist(d.pos, r.pos); if (dd > d.radius + r.radius + 0.35) { if (r._dpiBy === d) r._dpiHold = Math.max(0, (r._dpiHold || 0) - dt * 2); continue; }
+        // a legitimate play on the ball: in the crew that's playing it, facing it, going for it
+        const toB = _a.a.subVectors(cp.p, d.pos).setY(0); const lb = toB.length() || 1;
+        const facing = d.fwd ? d.fwd(_a.b).dot(toB.divideScalar(lb)) > 0.2 : false;
+        const layout = d._swatDive != null && w.time - d._swatDive < 1.0;   // laid out at the ball (a swat, not at the man)
+        // going for the ball: one of the men playing it, turned to it as it arrives (or mid-swat, reaching for it)
+        const playingBall = layout || (crew.includes(d) && facing && (cp.t < 0.6 || d.is('swat') || d.is('reach') || d.is('catch') || d.swatIntent));
+        const violent = (d.diving && d.state !== 'up' && !layout) || d.is('tackle') || d.is('shoulder');
+        const knocked = r.state !== 'up' && r._dpiUp !== false;
+        let foul = 0, why = '';
+        if (violent && !playingBall) { foul = 0.9; why = 'violent'; }   // dove into him / took him down with the ball on its way
+        else if (knocked && !playingBall) { foul = 0.65; why = 'knock'; }               // ran through him and put him on the ground
+        else if (!playingBall && dd < d.radius + r.radius + 0.1) {
+          // hanging on: contact that slows his route, held long enough to matter
+          if (r._dpiBy !== d) { r._dpiBy = d; r._dpiHold = 0; }
+          if (r.speed < 0.65 * r.vmax) r._dpiHold = (r._dpiHold || 0) + dt;
+          if (r._dpiHold > 0.7) { foul = 0.4; why = 'hold'; }
+        }
+        if (foul && chance(foul)) { if (window.__dpiLog) window.__dpiLog.push([why, d.slot, d.state, !!d.diving, d.is('tackle'), d.is('shoulder'), r.slot, r.state, +cp.t.toFixed(2), +dd.toFixed(2), crew.includes(d), d.brain && d.brain.job].join(',')); this.call(w, play, d, r, why); return; }
+        if (foul >= 0.8) r._dpiUp = false;   // that contact got its one look
+      }
+    }
+  },
+  call(w, play, d, r, why) {
+    play.dpi = { by: d, on: r, x: r.pos.x, z: r.pos.z, t: w.time, why };
+    this.throwFlag(r.pos);
+    Bus.emit('flag', { kind: 'dpi', team: d.team, why, human: !!d.human });
+    const m = Game.match; if (m) m.banner('FLAG ON THE PLAY', '', 'info');
+  },
+  /* the pass is over: blow it dead and walk it off (or let a better result stand) */
+  enforce(m, play) {
+    const w = m.w, off = play.off, def = play.def, D = play.dpi, los = m.spot;
+    const fy = xToYard(D.x, w.dir[off]);
+    const toSpot = Math.max(1, Math.round(fy - los));
+    let yd = los + Math.min(15, toSpot);
+    yd = clamp(Math.round(yd), 1, 98);
+    if (play.live) m.endPlayCommon(true);
+    play.incomplete = true; play.turnover = false; play.dpiDone = true;
+    play.holdDead = Math.max(play.holdDead || 0, 3.8);
+    const gain = yd - los, T = m.teams[def].def;
+    m.banner('DEFENSIVE PASS INTERFERENCE', `${T.abbr} · ${gain} yard${gain === 1 ? '' : 's'} · automatic first down`, m.isHuman(def) ? 'bad' : 'good');
+    this.card(m, def, gain, toSpot < 15);
+    Bus.emit('penalty', { kind: 'dpi', team: def, adv: w.dir[off] });
+    // the crowd: the home team flagged gets booed, the visitors flagged gets a roar
+    if (typeof Sfx !== 'undefined') Sfx.react(off, 0.75);
+    play.next = () => { m.newPossession(off, yd, w.ball.pos.z); m.banner('FIRST DOWN', 'Penalty', m.isHuman(off) ? 'good' : 'info'); Bus.emit('firstDown', { team: off, gain, penalty: true }); m.toCall(); };
+  },
+  /* a completion cut short of what the penalty gives: the offense takes the penalty */
+  better(m, play, team, x) {
+    if (!play.dpi || play.dpiDone || team !== play.off || !play.caught) return false;
+    const w = m.w, los = m.spot, fy = xToYard(play.dpi.x, w.dir[play.off]);
+    const pen = los + Math.min(15, Math.max(1, Math.round(fy - los)));
+    return xToYard(x, w.dir[play.off]) < pen;
+  },
+  /* the broadcast graphic: a yellow-flag card with the call, the team and the yardage */
+  card(m, team, yards, spot) {
+    const T = m.teams[team].def;
+    let el = document.getElementById('penCard'); if (!el) { el = document.createElement('div'); el.id = 'penCard'; document.body.appendChild(el); }
+    const c = '#' + new THREE.Color(T.jersey).getHexString();
+    el.innerHTML = `<div class="pc-flag" aria-hidden="true"></div><div class="pc-body" style="--tc:${c}"><div class="pc-k">FLAG · PENALTY</div><div class="pc-t">DEFENSIVE PASS INTERFERENCE</div><div class="pc-s"><span class="pc-team">${typeof Emblem !== 'undefined' ? Emblem.svg(T, 22) : ''}${esc(T.abbr)}</span><span>${spot ? 'Spot foul · ' : ''}${yards} yards · automatic first down</span></div></div>`;
+    // slide up and fade in, hold, slide down and out (stepped from script)
+    clearInterval(this._aI); clearTimeout(this._cT);
+    const set = (k, y) => { el.style.transition = 'none'; el.style.opacity = String(k); el.style.transform = `translate(-50%, ${y}px)`; };
+    const run = (from, to, y0, y1, ms, done) => { const t0 = performance.now(); clearInterval(this._aI); this._aI = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / ms), e = 1 - Math.pow(1 - u, 3); set(from + (to - from) * e, y0 + (y1 - y0) * e); if (u >= 1) { clearInterval(this._aI); if (done) done(); } }, 16); };
+    set(0, 30); run(0, 1, 30, 0, 380);
+    this._cT = setTimeout(() => run(1, 0, 0, 12, 300), 3600);
+  },
+  /* the flag: a yellow weighted cloth tossed from the nearest official to the spot, lying there until the next snap */
+  throwFlag(at) {
+    if (typeof Gfx === 'undefined' || !Gfx.scene) return;
+    if (!this.flag) {
+      const g = new THREE.Group();
+      // a touch bigger than life, and a little self-lit, so it reads from the broadcast camera
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62, 3, 3), new THREE.MeshStandardMaterial({ color: 0xf6d21a, emissive: 0x4a3a00, roughness: 0.8, side: THREE.DoubleSide }));
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ color: 0xe8c512, emissive: 0x3a2e00, roughness: 0.7 }));
+      knot.position.set(0, 0.02, 0); cloth.rotation.x = -Math.PI / 2; g.add(cloth, knot); g.visible = false; Gfx.scene.add(g); this.flag = g;
+    }
+    let from = null, bd = 1e9;
+    const refs = Gfx.side && Gfx.side.refs;
+    if (refs) for (const F of refs) { const x = F.x != null ? F.x : F.hx, z = F.z != null ? F.z : F.hz; const d = Math.hypot(x - at.x, z - at.z); if (d < bd && d < 40) { bd = d; from = new V3(x, 1.9, z); } }
+    if (!from) from = new V3(at.x - 6, 1.9, at.z + (at.z > 0 ? -8 : 8));
+    this.fl = { from, to: new V3(at.x + rand(-0.6, 0.6), 0.02, at.z + rand(-0.6, 0.6)), t: 0, T: 0.85 };
+    this.flag.visible = true; this.flag.position.copy(from);
+  },
+  stepFx(dt) {
+    const F = this.fl, g = this.flag; if (!g) return;
+    const m = typeof Game !== 'undefined' && Game.match;
+    if (m && (m.phase === 'presnap' || m.phase === 'call' || Game.attract) && !(m.play && m.play.dpi && m.phase === 'dead')) { if (g.visible && (!m.play || !m.play.dpi)) g.visible = false; }
+    if (!F || F.t >= F.T) return;
+    F.t = Math.min(F.T, F.t + dt); const k = F.t / F.T;
+    g.position.lerpVectors(F.from, F.to, k); g.position.y = F.from.y * (1 - k) + F.to.y * k + Math.sin(k * Math.PI) * 2.2;
+    g.rotation.set(k * 7, k * 3, k * 5); if (k >= 1) g.rotation.set(0, rand(0, 6), 0);
+  },
+};
+
+/* ---------------- the defense before the snap ----------------
+   A thinking defense moves: a linebacker talks and points out the formation, now and then a linebacker or safety
+   creeps up to show blitz (and may bail out of it at the snap: his real job comes from the call), a lineman
+   shifts his alignment a half step, a corner in press walks up on his man, and a corner bailing to deep help
+   backs off. It all stays on his own side of the ball. At home on a big down the defense pumps up the crowd,
+   and the noise builds as they show the blitz. */
+const DefPre = {
+  step(m, play, dt) {
+    if (!play || play.kind !== 'scrimmage' || Game.attract || (m.o && (m.o.park || m.o.practice))) return;
+    const P = play._pre || (play._pre = this.plan(m, play));
+    P.t += dt;
+    const dir = play.dir, los = play.losX;
+    for (const k of P.moves) {
+      const d = k.p; if (!d || d.state !== 'up' || d.ghost || d.human && d.human.player === d && d.human.active) continue;
+      if (P.t < k.at || P.t > k.at + k.dur) continue;
+      const tgt = _a.p.copy(k.to); tgt.y = 0;
+      // never past his side of the ball
+      const minDepth = d.role === 'DL' ? 0.55 : d.role === 'CB' ? 0.9 : 1.3;
+      if ((tgt.x - los) * dir < minDepth) tgt.x = los + dir * minDepth;
+      const dx = tgt.x - d.pos.x, dz = tgt.z - d.pos.z, dd = Math.hypot(dx, dz);
+      if (dd > 0.08) { const sp = Math.min(k.sp, dd * 3); d.desired.set(dx / dd * sp, 0, dz / dd * sp); d.sprint = false; }
+      d.faceDir = new V3(-dir, 0, 0);
+      if (k.kind === 'talk' && !d.act && !k.done) { k.done = true; d.startAct('talk', 1.3); }
+      if (k.kind === 'hype' && !d.act && !k.done) { k.done = true; d.startAct(chance(0.5) ? 'wave' : 'clap', 1.1); }
+      if (k.kind === 'creep' && !k.loud) {
+        k.loud = true;
+        // the home crowd hears the blitz coming
+        if (m.pulse && m.pulse.active && m.pulse.active() && play.def !== m.pulse.away) m.pulse.add(6 + (m.down >= 3 ? 6 : 0));
+      }
+    }
+  },
+  plan(m, play) {
+    const P = { t: 0, moves: [] }, dir = play.dir, D = play.defPlayers.filter(d => d.state === 'up' && !d.ghost);
+    const at = (d, dx, dz) => new V3(d.pos.x - dir * dx, 0, d.pos.z + dz);   // dx > 0: toward the line
+    const third = m.down >= 3 && m.togo > 2;
+    // the Mike calls it out: talks, points to the strength
+    const mike = D.find(d => d.slot === 'MLB') || D.find(d => d.role === 'LB');
+    if (mike) P.moves.push({ p: mike, kind: 'talk', at: rand(0.1, 0.5), dur: 1.2, to: at(mike, 0, rand(-0.5, 0.5)), sp: 1.1 });
+    // show blitz: a linebacker or safety walks up toward the line (more on third down)
+    const creepers = D.filter(d => (d.role === 'LB' || d.role === 'S') && d !== mike);
+    const nCreep = chance(third ? 0.55 : 0.28) ? (chance(third ? 0.4 : 0.2) ? 2 : 1) : 0;
+    for (let i = 0; i < nCreep && creepers.length; i++) {
+      const d = creepers.splice(Math.floor(Math.random() * creepers.length), 1)[0];
+      const depth = (d.pos.x - play.losX) * dir;
+      P.moves.push({ p: d, kind: 'creep', at: rand(0.4, 1.2), dur: 2.4, to: at(d, Math.max(0, Math.min(depth - 1.5, rand(1.6, 3.2) * YD)), rand(-1.2, 1.2)), sp: 1.6 });
+    }
+    // a lineman's half-step shift (a reset of his alignment)
+    const DL = D.filter(d => d.role === 'DL');
+    if (DL.length && chance(0.35)) { const d = DL[Math.floor(Math.random() * DL.length)]; P.moves.push({ p: d, kind: 'shift', at: rand(0.3, 1.0), dur: 0.5, to: at(d, 0, (chance(0.5) ? 1 : -1) * 0.7), sp: 1.8 }); }
+    // corners: press walks up on his man, a deep-zone corner bails back
+    for (const d of D.filter(d => d.role === 'CB')) {
+      const B = d.brain || {};
+      if (B.job === 'man' && B.cushion != null && B.cushion < 0.6 && chance(0.6)) P.moves.push({ p: d, kind: 'press', at: rand(0.5, 1.2), dur: 1.4, to: at(d, 0.9 * YD, 0), sp: 1.2 });
+      else if (B.job === 'zone' && B.deep && chance(0.5)) P.moves.push({ p: d, kind: 'bail', at: rand(0.9, 1.5), dur: 1.2, to: at(d, -1.1 * YD, 0), sp: 1.2 });
+    }
+    // at home on a big down: a lineman or two pumps up the crowd
+    const homeD = m.pulse && m.pulse.active && m.pulse.active() && play.def !== m.pulse.away;
+    if (homeD && third) for (const d of DL.slice(0, 2)) if (chance(0.5)) P.moves.push({ p: d, kind: 'hype', at: rand(0.05, 0.4), dur: 1.1, to: at(d, 0, 0), sp: 0.5 });
+    return P;
+  },
+};
+
 const BoomCue = {
   g: null, outer: null, inner: null, k: 0,
   make() {
@@ -7043,6 +7259,16 @@ const AI = {
     const zone = (slot, down, lat, deep, lane) => { const p = D(slot); p.brain = { job: 'zone', spot: at(down, lat * play.flip), deep: !!deep, lane }; };
     const rush = (slot) => { D(slot).brain = { job: 'rush', swimT: rand(0.5, 1.2) }; };
     ['LE', 'LDT', 'RDT', 'RE'].forEach(rush);
+    // gap responsibility for the four down linemen (ends outside the tackles, tackles in the B gaps), and on some
+    // passing downs a twist on one side: the end crashes the B gap and the tackle loops out to contain
+    {
+      const gaps = { LE: -4.6, LDT: -1.5, RDT: 1.5, RE: 4.6 };
+      for (const k in gaps) { const d = D(k); if (d && d.brain) d.brain.gapZ = gaps[k] * YD * 0.92 * (Math.sign(d.pos.z - play.ballZ || gaps[k]) === Math.sign(gaps[k]) ? 1 : -1); }
+      if (chance(0.18)) {
+        const side = chance(0.5) ? 'L' : 'R', E = D(side + 'E'), T = D(side + 'DT');
+        if (E && T && E.brain && T.brain) { const ez = E.brain.gapZ, tz = T.brain.gapZ; E.brain.gapZ = tz; T.brain.gapZ = ez * 1.1; T.brain.loop = true; play.twist = side; }
+      }
+    }
     if (call === 'c1') {
       man('LCB', S('X'), 1.4); man('RCB', S('Z'), 1.4); man('SS', S('SL'), 1.6); man('SLB', S('TE'), 1.2); man('WLB', S('RB'), 1.2);
       D('MLB').brain = { job: 'spy' }; zone('FS', 16, 0, true);
@@ -7089,6 +7315,21 @@ const AI = {
       man('LCB', S('X'), 0.8); man('RCB', S('Z'), 0.8); man('SS', S('SL'), 1); man('FS', S('TE'), 1); man('MLB', S('RB'), 1);
       rush('WLB'); rush('SLB');
     }
+    // a man defender whose man isn't on the field in this formation (or is staying in to block) never just stands
+    // there: he picks up the nearest receiver nobody has, else sits in a hook zone over the middle
+    {
+      const runners = offP.filter(o => o.brain && o.brain.job === 'route');
+      const covered = new Set(defP.filter(d => d.brain && d.brain.job === 'man' && d.brain.target && runners.includes(d.brain.target)).map(d => d.brain.target));
+      for (const d of defP) {
+        const B = d.brain; if (!B || B.job !== 'man' || (B.target && runners.includes(B.target))) continue;
+        const free = runners.filter(o => !covered.has(o)).sort((a, c) => hdist(a.pos, d.pos) - hdist(c.pos, d.pos))[0];
+        if (free && hdist(free.pos, d.pos) < 22) { B.target = free; covered.add(free); }
+        else d.brain = { job: 'zone', spot: at(6, clamp((d.pos.z - play.ballZ) / YD * 0.5, -8, 8)), deep: false };
+      }
+    }
+    // the difficulty's discipline: a lower level now and then has a man slow to pick up his assignment
+    const lvl = play.diffFor ? play.diffFor(defP[0]) : null, bust = lvl === DIFFICULTY.rookie ? 0.14 : lvl === DIFFICULTY.allpro ? 0 : 0.05;
+    for (const d of defP) if (d.brain && (d.brain.job === 'zone' || d.brain.job === 'man') && chance(bust)) d.brain.lagT = rand(0.5, 1.1);
   },
 
   /* ---------------- per-tick thinking ---------------- */
@@ -7101,6 +7342,8 @@ const AI = {
     if (carrier && carrier.team === play.off && carrier.slot === 'QB' && carrier.pos.x * play.dir > play.losX * play.dir + 0.5) { play.runRead = true; play.qbCrossed = true; }
     if (carrier && carrier.team === play.off && carrier.slot === 'RB' && play.call && play.call.type === 'run') play.runRead = true;
     if (carrier && carrier.team !== play.off) play.turnover = true;
+    if (play.kind === 'scrimmage' && b.state === 'held' && !play.thrown) this.zoneMatch(play);
+    if (play.kind === 'scrimmage' && typeof DPI !== 'undefined') DPI.step(w, play, dt);
     for (const p of w.players) {
       if (p.ghost) continue;
       p.wantsTackle = p.is('tackle');
@@ -7125,9 +7368,17 @@ const AI = {
       if (b.state === 'air' && b.kind === 'pass') { this.passReact(p, w, play, dt); continue; }
       // a quarterback on the move: the deep help and the spy come up to contain him (a man defender stays on his
       // man unless that man is right by the quarterback anyway); once he's past the line everybody goes (runRead)
+      // a quarterback on the move behind the line is still a passer: the coverage stays on the receivers. Only the
+      // spy, an underneath zone defender with nobody in his area and the quarterback coming his way, and a man
+      // defender whose man stayed in to block come up for him (the rushers are already after him)
       if (b.state === 'held' && carrier && carrier.slot === 'QB' && carrier.team === play.off && p.team === play.def && !play.runRead && this.scrambling(carrier, play)) {
-        const B = p.brain || {};
-        if (B.job === 'zone' || B.job === 'spy' || (B.job === 'man' && B.target && hdist(B.target.pos, carrier.pos) < 5)) { this.contain(p, w, play, carrier, dt); continue; }
+        if (this.containsQB(p, p.brain || {}, carrier, play)) { this.contain(p, w, play, carrier, dt); continue; }
+      }
+      // he's crossed the line: now he's a runner, but a man in coverage has to see it first (his back may be to
+      // the quarterback); a defender near him reacts at once
+      if (b.state === 'held' && carrier && play.qbCrossed && carrier === play.qb && !play.caught && !play.turnover && p.team === play.def && p.brain && (p.brain.job === 'man' || p.brain.job === 'zone')) {
+        if (p._qcPlay !== play) { p._qcPlay = play; p._qcT = play.t + this.recog(p, play) * (p.brain.job === 'man' ? 1.4 : 0.8); }
+        if (play.t < p._qcT && hdist(p.pos, carrier.pos) > 6) { this.job(p, w, play, dt); continue; }
       }
       if (b.state === 'held' && carrier && (play.runRead || play.turnover || play.caught)) {
         if (carrier.team === p.team) this.escort(p, w, play, carrier); else this.pursue(p, w, play, carrier, dt);
@@ -7188,6 +7439,7 @@ const AI = {
       case 'man': {
         const r = B.target;
         if (!r) return;
+        if (B.lagT > 0 && play.t < B.lagT) { p.desired.multiplyScalar(0.5); return; }   // late to react to his man's release (lower difficulties)
         if (p.fooledT > 0) { p.desired.copy(p.fakeDir).multiplyScalar(p.vmax * 0.7); return; }   // bit on a release or a route move (routeplay.js)
         const rp = r.perceived(p.reaction, _a.p, _a.v);
         const deep = Math.max(0, (rp.x - play.losX) * dir);
@@ -7205,7 +7457,10 @@ const AI = {
       case 'zone': {
         const spot = B.spot;
         let threat = null, td = B.deep ? 13 : 9;
-        if (B.deep) {
+        if (B.lagT > 0 && play.t < B.lagT) { AI.seek(p, spot, 0.8, 1.2); if (play.qb) p.faceDir = _a.d.subVectors(play.qb.pos, p.pos).setY(0).normalize().clone(); return; }   // slow to read it (lower difficulties)
+        if (B.deep && B.dm !== undefined) { threat = B.dm && B.dm.state === 'up' ? B.dm : null; B.threat = threat; }
+        else if (!B.deep && B.mt !== undefined) threat = B.mt && B.mt.state === 'up' ? B.mt : null;
+        else if (B.deep) {
           // a deep defender guards his lane: the deepest receiver in it, however far downfield he gets
           // (measuring from the spot let a go route run out of range and the defender drift back to his spot)
           const lane = B.lane || 9;
@@ -7291,20 +7546,44 @@ const AI = {
       if (p.fx) { p.fx.crouch = Math.max(p.fx.crouch || 0, 0.32); p.fx.arms = p.fx.arms || 'ready'; }
       return;
     }
-    // set point: kick back into the pocket
-    const setPt = B.home.clone(); setPt.x -= play.dir * Math.min(play.t * 3, 1.6);
+    // set point: kick back into the pocket (tackles set wider and deeper to keep the edge)
+    const setPt = B.home.clone(); setPt.x -= play.dir * Math.min(play.t * 3, (p.slot === 'LT' || p.slot === 'RT') ? 2.2 : 1.6);
+    if ((p.slot === 'LT' || p.slot === 'RT') && play.t < 0.8) setPt.z += Math.sign(B.home.z - qb.pos.z || 1) * Math.min(play.t, 0.6) * 1.2;
+    const mine = this.protect(play).get(p);
     let best = null, bd = 6.5;
     for (const d of play.defPlayers) {
       if (d.state !== 'up') continue;
       const job = d.brain && d.brain.job;
       if (job !== 'rush' && !(play.t > 1.2 && hdist(d.pos, qb.pos) < 6)) continue;
-      const dist = hdist(d.pos, setPt) + (d.blockers || 0) * 2.2;
+      // his own man first; someone else's man only if that blocker is already on him (no doubling up and leaving a
+      // gap), and a free rusher coming through his area (a stunt, a late blitzer) always gets picked up
+      const theirs = d !== mine && play._ppBy && play._ppBy.get(d) && play._ppBy.get(d) !== p && play._ppBy.get(d).engaged === d;
+      const free = !(d.blockers > 0) && !d.engaged;
+      const dist = hdist(d.pos, setPt) + (d.blockers || 0) * 2.2 + (d === mine ? -2.5 : 0) + (theirs ? 3.5 : 0) + (free && d !== mine ? -0.6 : 0);
       if (dist < bd) { bd = dist; best = d; }
     }
+    if (best && best !== mine && mine && mine.state === 'up' && !(mine.blockers > 0) && hdist(mine.pos, setPt) < 3) best = mine;   // don't turn away from the man right in front of you
     if (best) { best.blockers = (best.blockers || 0) + 1; this.blockOn(p, best, qb); if (TD && TD.o === p && TD.d === best && TD.tech === 'anchor') p.desired.multiplyScalar(0.5); }
     else { AI.seek(p, setPt, 0.6, 1); p.engaged = null; p.faceDir = new V3(play.dir, 0, 0); }
   },
+  /* pass protection, set at the snap: line the rushers and the linemen up across the formation and pair them off
+     from the outside in (slide protection: a lineman with nobody slides to help inside); a back or tight end in
+     protection takes whoever is left over */
+  protect(play) {
+    if (play._pp) return play._pp;
+    const pp = play._pp = new Map(), by = play._ppBy = new Map();
+    const OL = play.offPlayers.filter(o => o.role === 'OL' && o.state === 'up').sort((a, c) => a.pos.z - c.pos.z);
+    const RU = play.defPlayers.filter(d => d.brain && d.brain.job === 'rush' && d.state === 'up').sort((a, c) => a.pos.z - c.pos.z);
+    const pairs = [];
+    for (const o of OL) for (const d of RU) pairs.push([Math.abs(o.pos.z - d.pos.z) + Math.abs(o.pos.x - d.pos.x) * 0.3, o, d]);
+    pairs.sort((a, c) => a[0] - c[0]);
+    const uo = new Set(), ud = new Set();
+    for (const [dd, o, d] of pairs) { if (uo.has(o) || ud.has(d) || dd > 5.5) continue; uo.add(o); ud.add(d); pp.set(o, d); by.set(d, o); }
+    return pp;
+  },
   runBlock(p, w, play, B) {
+    // a receiver on a run: stalk the defensive back on his side, between him and the ball, and stay on him
+    if (p.role === 'WR' || (p.slot && /^(X|Z|SL)$/.test(p.slot))) return this.stalk(p, w, play, B);
     const c = w.carrier() || play.qb;
     const TD = typeof Trench !== 'undefined' && Trench.duelOf(p);
     if (TD && TD.o === p && !(B.dbl && play.t > 0.85 && TD.help)) { this.blockOn(p, TD.d, c || p); if (hdist(p.pos, TD.d.pos) < 1.3) p.desired.addScaledVector(_a.v.set(play.dir, 0, 0), 2.5); return; }
@@ -7342,10 +7621,50 @@ const AI = {
       if (hdist(p.pos, best.pos) < 1.2) p.desired.addScaledVector(push, 2.5);
     } else { AI.seek(p, p.pos.clone().add(new V3(play.dir * 3, 0, 0)), 0.6); }
   },
+  /* a receiver's stalk block: pick the defender who is his (the corner or safety on his side, the nearest one
+     nobody else has), close to a couple of yards, break down and mirror him, then put hands on him when he comes;
+     if his man is beaten or out of the play, find the next one, never somebody across the field */
+  stalk(p, w, play, B) {
+    const c = w.carrier() || play.qb;
+    const bad = (d) => !d || d.state !== 'up' || d.ghost || hdist(d.pos, p.pos) > 15 || (c && (c.pos.x - d.pos.x) * play.dir > 3);
+    if (bad(B.stalkOn)) {
+      let best = null, bs = 1e9;
+      for (const d of play.defPlayers) {
+        if (d.state !== 'up' || d.ghost || d.role === 'DL') continue;
+        const ahead = (d.pos.x - p.pos.x) * play.dir; if (ahead < -1.5) continue;
+        const lat = Math.abs(d.pos.z - (B.home ? B.home.z : p.pos.z)); if (lat > 9) continue;
+        const sc = hdist(d.pos, p.pos) + lat * 0.4 + (d.blockers || 0) * 4 + (d.role === 'LB' ? 2 : 0);
+        if (sc < bs && hdist(d.pos, p.pos) < 14) { bs = sc; best = d; }
+      }
+      B.stalkOn = best;
+    }
+    const d = B.stalkOn;
+    if (!d) { AI.seek(p, _a.p.copy(p.pos).add(_a.v.set(play.dir * 2, 0, 0)), 0.4, 1); p.faceDir = new V3(play.dir, 0, 0); return; }
+    d.blockers = (d.blockers || 0) + 1;
+    const gap = hdist(p.pos, d.pos);
+    if (gap > 2.4 && !(d.vel.x * -play.dir > 2 && gap < 4)) {
+      // close the cushion, aiming at a spot a couple of yards in front of him on the ball side
+      const toC = c ? _a.b.subVectors(c.pos, d.pos).setY(0) : _a.b.set(-play.dir, 0, 0); const l = toC.length() || 1;
+      const t = _a.c.copy(d.pos).addScaledVector(toC, 1.8 / l);
+      AI.seek(p, t, 0.9, 0.6);
+      if (gap < 4) { p.desired.multiplyScalar(0.6); if (p.fx) { p.fx.crouch = Math.max(p.fx.crouch || 0, 0.3); p.fx.arms = p.fx.arms || 'ready'; } }
+      p.faceDir = _a.d.subVectors(d.pos, p.pos).setY(0).normalize().clone();
+      return;
+    }
+    this.blockOn(p, d, c || p);
+  },
   rushAI(p, w, play, dt, B) {
     const tgt = w.carrier() && w.carrier().team === play.off ? w.carrier() : play.qb;
     if (!tgt) return;
     const tp = tgt.perceived(p.reaction, _a.p, _a.v);
+    // the first steps: his own gap (a twist sends the end crashing inside and the tackle looping around behind him)
+    // so the front doesn't all hit the same hole; after that he works to the quarterback
+    if (play.kind === 'scrimmage' && p.role === 'DL' && !play.runRead && play.t < 0.75 && B.gapZ != null && !this.duelOfP(p)) {
+      const loop = B.loop && play.t < 0.35;
+      const gz = clamp(play.ballZ + B.gapZ, -HALF_W + 1, HALF_W - 1), gx = play.losX - play.dir * (loop ? -0.2 : 1.6);
+      AI.seek(p, _a.c.set(gx, 0, gz), loop ? 0.45 : 1, 0.1);
+      return;
+    }
     const d = AI.seek(p, _a.c.copy(tp).addScaledVector(_a.v, 0.3), 1, 0.1);
     // locked up in a hand fight (trench.js): the duel decides when he gets free; he keeps his feet driving
     const TDd = typeof Trench !== 'undefined' && Trench.duelOf(p);
@@ -7528,6 +7847,61 @@ const AI = {
       }
     }
   },
+  /* how long it takes him to see something happen away from what he's watching: his own reaction, his
+     awareness, the difficulty (never instant, never the same for everybody) */
+  recog(p, play) {
+    const lvl = play.diffFor ? play.diffFor(p) : DIFFICULTY.pro;
+    return (p.reaction || 0.25) * 0.7 + (1 - clamp(p.aware == null ? 0.6 : p.aware, 0, 1)) * 0.45 + (lvl.react || 0.24) * 0.9;
+  },
+  /* who comes up for a quarterback scrambling behind the line */
+  containsQB(p, B, qb, play) {
+    if (B.job === 'spy') return true;
+    if (B.job === 'zone' && !B.deep) {
+      if (hdist(p.pos, qb.pos) > 13) return false;
+      if (B.mt && B.mt.state === 'up' && hdist(B.mt.pos, p.pos) < 7) return false;   // a receiver in his area: stay on him
+      const sideQ = qb.pos.z - play.ballZ, sideS = B.spot.z - play.ballZ;
+      if (Math.abs(sideS) > 4 * YD && Math.sign(sideQ) !== Math.sign(sideS)) return false;   // he's rolling the other way
+      return play.t > 1.0 + this.recog(p, play);
+    }
+    if (B.job === 'man') return !!(B.target && (B.target.state !== 'up' || !(B.target.brain && B.target.brain.job === 'route') || hdist(B.target.pos, qb.pos) < 3));
+    return false;
+  },
+  /* zone coverage passes receivers off: each underneath defender takes the receiver in his area that nobody else
+     has, and the deep defenders split the deep threats between them, so two men never sit on one receiver while
+     another runs free. Worked out once a tick for the whole defense. */
+  zoneMatch(play) {
+    const dir = play.dir, R0 = play.offPlayers.filter(o => o.state === 'up' && !o.ghost && o.brain && o.brain.job === 'route');
+    const under = [], deep = [];
+    for (const d of play.defPlayers) { const B = d.brain; if (!B || B.job !== 'zone' || d.state !== 'up') continue; (B.deep ? deep : under).push(d); }
+    // underneath: closest pairs first (a man already matched keeps a little priority on his receiver: no flip-flopping)
+    const pairs = [];
+    for (const d of under) for (const o of R0) {
+      const dd = hdist(o.pos, d.brain.spot), depth = (o.pos.x - play.losX) * dir;
+      if (depth > 22 * YD) continue;   // gone deep: that's the deep defenders' job now
+      const lim = d.brain.mt === o ? 11 : 9;
+      if (dd < lim) pairs.push([dd - (d.brain.mt === o ? 1.5 : 0), d, o]);
+    }
+    pairs.sort((a, c) => a[0] - c[0]);
+    const usedD = new Set(), usedO = new Set();
+    for (const [, d, o] of pairs) { if (usedD.has(d) || usedO.has(o)) continue; usedD.add(d); usedO.add(o); d.brain.mt = o; }
+    // a defender with nobody of his own helps on the nearest receiver in his area (still shared), else holds his spot
+    for (const d of under) if (!usedD.has(d)) { let best = null, bd = 7; for (const o of R0) { const dd = hdist(o.pos, d.brain.spot); if (dd < bd) { bd = dd; best = o; } } d.brain.mt = best; }
+    // deep: the deepest threat in each lane, never the same man twice while another deep threat is in a lane
+    const dp = [];
+    for (const d of deep) {
+      const lane = d.brain.lane || 9;
+      for (const o of R0) {
+        const lat = Math.abs(o.pos.z - d.brain.spot.z), depth = (o.pos.x - d.brain.spot.x) * dir;
+        if (lat > lane + (d.brain.threat === o ? 3 : 0) || depth < -11) continue;
+        dp.push([depth - lat * 0.4 + (d.brain.threat === o ? 2 : 0), d, o]);
+      }
+    }
+    dp.sort((a, c) => c[0] - a[0]);
+    const uD = new Set(), uO = new Set();
+    for (const [, d, o] of dp) { if (uD.has(d) || uO.has(o)) continue; uD.add(d); uO.add(o); d.brain.dm = o; }
+    for (const d of deep) if (!uD.has(d)) d.brain.dm = null;
+  },
+  duelOfP(p) { return typeof Trench !== 'undefined' && Trench.duelOf(p); },
   pressure(p, w) {
     let best = null, bd = 99;
     for (const q of w.players) { if (q.team === p.team || q.state !== 'up') continue; const d = hdist(q.pos, p.pos); if (d < bd) { bd = d; best = q; } }
@@ -7569,14 +7943,38 @@ const AI = {
       else this.job(p, w, play, dt);
       return;
     }
-    // defenders: read the throw after a beat, then decide whether they can get there
-    if (b.airTime < p.reaction + 0.18) { if (target) { this.job(p, w, play, dt); } return; }
+    // defenders: each one sees the throw when his eyes are where it is. A zone defender reading the quarterback
+    // sees it quickly; a man defender with his back to the ball sees it late unless it's going to his man; a
+    // lineman is still fighting his blocker. Then only the man (or two) who can really get there attacks the ball:
+    // the rest stay on their assignments or rally to it with spacing, they don't all pile onto one receiver.
+    const job = p.brain && p.brain.job;
+    const seeT = this.seeThrow(p, play, target);
+    if (b.airTime < seeT) {
+      if (job === 'rush') { this.rushAI(p, w, play, dt, p.brain); return; }
+      this.job(p, w, play, dt); return;
+    }
     const dist = hdist(p.pos, cp.p);
-    const tArrive = dist / p.vmax + p.reaction;
-    // a deep safety reads it from further away and gets a longer run at it (he's facing the play, the ball hangs)
-    const deepS = p.brain && p.brain.job === 'zone' && p.brain.deep;
-    const near = dist < (deepS ? 26 : 16) && (p.brain.job === 'man' || p.brain.job === 'zone' || p.brain.job === 'spy');
-    if (near && tArrive < cp.t + (deepS ? 0.8 : 0.45)) {
+    const crew = this.ballCrew(w, play, cp, target);
+    if (job === 'rush' || !(job === 'man' || job === 'zone' || job === 'spy')) {
+      // a pass rusher who sees it go: peel back toward where it's going at a pursuit angle, not a sprint across the field
+      if (dist < 14 && target) this.pursue(p, w, play, target, dt, true);
+      else { AI.seek(p, _a.p.copy(cp.p).addScaledVector(_a.v.set(play.dir, 0, 0), 4), 0.55, 2); p.sprint = false; }
+      return;
+    }
+    if (!crew.includes(p)) {
+      // not his ball: a man defender stays on his man; anyone else close rallies to a spot around the catch,
+      // spread out (in front of it, to the side it's heading), ready for the run after the catch
+      if (job === 'man' && p.brain.target && p.brain.target !== target && dist > 7) { this.job(p, w, play, dt); return; }
+      if (dist < 16 && b.airTime > seeT + 0.25) {
+        const i = this.rallyIndex(play, p), side = i % 2 ? 1 : -1, ring = 2.8 + Math.floor(i / 2) * 1.6;
+        const t = _a.p.copy(cp.p); t.x += play.dir * ring; t.z += side * ring * 0.9; t.y = 0;
+        AI.seek(p, t, 0.9, 1); AI.separate(p, w, 2.2, 2.5);
+        eyesOnBall(p, b, cp.p, cp.t);
+        return;
+      }
+      this.job(p, w, play, dt); return;
+    }
+    {
       AI.seek(p, cp.p, 1, 0.3);
       eyesOnBall(p, b, cp.p, cp.t);   // a corner trailing on a fade runs with him, head turned, not backward
       // in front of the receiver (closer to the thrower) → play the ball for a pick; else swat
@@ -7587,9 +7985,43 @@ const AI = {
       p.swatIntent = inFront ? chance(0.12) : chance(0.6);
       if (dist < 3 && cp.t < 0.5) p.startAct('reach', 0.45, {});
       if (p.y === 0 && chance(0.5) && p.leapNeed(b)) p.jump(1);
-    } else if (target) this.pursue(p, w, play, target, dt, true);
-    else this.job(p, w, play, dt);
+      // trailing, a step short as it arrives: lay out and get a hand on it
+      if (!inFront && p.state === 'up' && p.y === 0 && dist > 1.7 && dist < 3.1 && cp.t < 0.32 && !p.human && chance(0.06 * (play.diffFor ? play.diffFor(p).skill : 1)) && w.lowDive) {
+        const f = _a.a.subVectors(cp.p, p.pos).setY(0).normalize().clone(); p.swatIntent = true; p._swatDive = w.time; w.lowDive(p, f, 3.0); Bus.emit('dive', { p, swat: true });
+      }
+    }
   },
+  /* the moment he picks up the throw (seconds after it leaves the hand) */
+  seeThrow(p, play, target) {
+    const B = p.brain || {}, aw = clamp(p.aware == null ? 0.6 : p.aware, 0, 1), lvl = play.diffFor ? play.diffFor(p) : DIFFICULTY.pro;
+    let t = (p.reaction || 0.25) + 0.12 + (1 - aw) * 0.18 + (lvl.react || 0.24) * 0.4;
+    if (B.job === 'zone') t -= 0.06;                                   // eyes on the quarterback
+    else if (B.job === 'man') t += B.target === target ? 0.02 : 0.35;  // eyes on his man: it's his man's ball, or he finds out late
+    else if (B.job === 'rush') t += 0.45 + (1 - aw) * 0.4;              // hands on a blocker, eyes on the quarterback's chest
+    return Math.max(0.12, t);
+  },
+  /* the one or two defenders who play the ball: the first to get there, plus a second only if he'll be there too
+     (the man on the receiver, or someone right on top of it) */
+  ballCrew(w, play, cp, target) {
+    if (play._crewAt === w.time && play._crew) return play._crew;
+    play._crewAt = w.time;
+    const b = w.ball, cand = [];
+    for (const d of play.defPlayers) {
+      if (d.state !== 'up' || d.ghost || !d.brain) continue;
+      const job = d.brain.job; if (job !== 'man' && job !== 'zone' && job !== 'spy') continue;
+      const see = this.seeThrow(d, play, target);
+      const deepS = job === 'zone' && d.brain.deep, dist = hdist(d.pos, cp.p);
+      if (dist > (deepS ? 26 : 16)) continue;
+      const tA = dist / d.vmax + Math.max(0, see - b.airTime);
+      if (tA < cp.t + (deepS ? 0.8 : 0.45)) cand.push([tA, d, dist]);
+    }
+    cand.sort((a, c) => a[0] - c[0]);
+    const crew = cand.length ? [cand[0][1]] : [];
+    if (cand[1]) { const [tA, d, dist] = cand[1]; if (tA < cp.t + 0.35 && ((d.brain.job === 'man' && d.brain.target === target) || dist < 6)) crew.push(d); }
+    play._crew = crew; play._rally = null;
+    return crew;
+  },
+  rallyIndex(play, p) { const L = play._rally || (play._rally = []); let i = L.indexOf(p); if (i < 0) { L.push(p); i = L.length - 1; } return i; },
   pursue(p, w, play, c, dt, soft) {
     // bit on a fake: keep going the wrong way for a beat
     if (p.fooledT > 0) { p.desired.copy(p.fakeDir).multiplyScalar(p.vmax * 0.7); p.wantsTackle = false; return; }
@@ -9270,6 +9702,7 @@ class Match {
     this.phaseT += dt;
     const w = this.w, play = this.play;
     if (this.phase === 'presnap' && play) {
+      if (typeof DPI !== 'undefined' && DPI.flag && DPI.flag.visible && !play.dpi) DPI.flag.visible = false;
       for (const p of w.players) { p.desired.set(0, 0, 0); }
       const offHuman = this.isHuman(play.off === undefined ? this.poss : play.off) && play.kind === 'scrimmage';
       const cpuSnap = !offHuman || this.o.career;
@@ -9326,6 +9759,7 @@ class Match {
         } else if (p.entrance && typeof Pregame !== 'undefined') Pregame.stepRunner(p, dt);   // running out of the tunnel
         else p.desired.set(0, 0, 0);
       }
+      if (this.phase === 'presnap' && play && play.kind === 'scrimmage' && typeof DefPre !== 'undefined') DefPre.step(this, play, dt);
       w.step(dt);
       this.queue.length = 0;
       if (this.phase === 'dead' && play && play.fumblePile && !play.pointed && this.phaseT > 0.45 && typeof FumblePoint !== 'undefined') { play.pointed = true; FumblePoint.start(this); }
@@ -9670,6 +10104,7 @@ class Match {
   }
   incomplete() {
     const play = this.play;
+    if (play.dpi && !play.dpiDone && typeof DPI !== 'undefined') return DPI.enforce(this, play);
     // official pass breakup: the pass ends incomplete (it hit the ground or went out) after a defender got a
     // hand or body on it, and nobody caught it. Decided here, at the result, never earlier.
     const pbu = play.kind === 'scrimmage' && !play.caught && !play.turnover && play.pbuCand && play.pbuCand.team !== play.off ? play.pbuCand : null;
@@ -9687,6 +10122,7 @@ class Match {
   deadAt(team, x, why, oob) {
     const play = this.play, w = this.w;
     if (!play.live) return;
+    if (play.dpi && typeof DPI !== 'undefined' && (DPI.better(this, play, team, x) || (play.turnover && !play.dpiDone))) return DPI.enforce(this, play);
     const dir = w.dir[team];
     let yard = xToYard(x, dir);
     this.endPlayCommon(!!oob || play.kind !== 'scrimmage' || team !== play.off);
@@ -11075,10 +11511,20 @@ class HumanCtl {
     }
     // the Park: Q is its own swat button. A tap swings at the ball (and leaps for a high one); the swat stays live for
     // a moment, so it's timed like the catch. Holding Q still works too.
-    if (m.o.park && this.locked === p && b.state === 'air' && b.kind === 'pass' && b.thrower && b.thrower.team !== p.team) {
-      if (d.s.lob && !this._qWas && p.state === 'up' && !p.is('swat')) { this.swatPress = w.time; p.startAct('swat', 0.32, { target: b.pos.clone(), one: chance(0.4) ? (chance(0.5) ? 1 : -1) : 0 }); if (p.y === 0 && p.leapNeed && p.leapNeed(b, [0.05, 0.7])) p.jump(0.95); }
+    if (b.state === 'air' && b.kind === 'pass' && b.thrower && b.thrower.team !== p.team && (m.o.park ? this.locked === p : true)) {
+      if (d.s.lob && !this._qWas && p.state === 'up' && !p.is('swat')) {
+        this.swatPress = w.time;
+        const cp = b.catchPoint ? b.catchPoint(1.3) : null, far = cp && cp.p ? hdist(p.pos, cp.p) : 0;
+        if (cp && p.y === 0 && far > 1.7 && far < 3.3 && cp.t < 0.45 && w.lowDive) {
+          // a step short as it arrives: lay out at it, arm extended through the catch window
+          const f = _w.a.subVectors(cp.p, p.pos).setY(0).normalize().clone(); p._swatDive = w.time; w.lowDive(p, f, 3.1); Bus.emit('dive', { p, swat: true });
+        } else {
+          p.startAct('swat', 0.32, { target: b.pos.clone(), one: chance(0.4) ? (chance(0.5) ? 1 : -1) : 0 });
+          if (p.y === 0 && p.leapNeed && p.leapNeed(b, [0.05, 0.7])) p.jump(0.95);
+        }
+      }
       p.swatIntent = d.s.lob || w.time - (this.swatPress == null ? -9 : this.swatPress) < 0.6;
-    } else if (b.state === 'air' && b.kind === 'pass' && b.thrower && b.thrower.team !== p.team) p.swatIntent = d.s.lob;
+    }
     this._qWas = d.s.lob;
     const carrier = w.carrier();
     // receivers: J is a release off the line, then a route move; corners: J at the snap is a press jam (routeplay.js)
@@ -36813,7 +37259,7 @@ const Game = {
         Gfx.carrierOuter.scale.setScalar(1 + Math.sin(Gfx.clock * 6) * 0.04);
       }
     }
-    Storm.step(rdt); if (!LoadScreen.active) Pregame.step(rdt); Postgame.step(rdt); BowlFX.step(rdt); PlayArt.step(rdt); BoomCue.step(rdt); Cutscene.step(rdt); QBreak.step(rdt); if (typeof Mascots !== 'undefined') Mascots.step(rdt);
+    Storm.step(rdt); if (!LoadScreen.active) Pregame.step(rdt); Postgame.step(rdt); BowlFX.step(rdt); PlayArt.step(rdt); BoomCue.step(rdt); DPI.stepFx(rdt); Cutscene.step(rdt); QBreak.step(rdt); if (typeof Mascots !== 'undefined') Mascots.step(rdt);
     Cam.update(rdt);
     Gfx.updateDebug(w);
     Gfx.crowdU.time.value = Gfx.clock; Gfx.crowdU.excite.value = Sfx.excite + (this.attract ? 0.25 : 0);
@@ -37870,6 +38316,11 @@ const UI = {
         const m = G.match, padTags = i === 0 && h.dev === G.devs.kb1 && PadCfg.active();
         // contextual button prompt over your man (controller only, only while it does something)
         if (padTags && s) { const pr = PadCfg.prompt(h, m); if (pr) html += `<div class="tag pp" style="left:${s[0]}px;top:${s[1] - 22}px">${pr}</div>`; }
+        else if (s && m && m.phase === 'live' && w.ball.state === 'air' && w.ball.kind === 'pass' && w.ball.thrower && w.ball.thrower.team !== p.team && p.state === 'up' && (h.dev === G.devs.kb1 || h.dev === G.devs.kb2) && !(PadCfg.active && PadCfg.active())) {
+          // a pass coming into his area: swat it away (safe) or go for the pick
+          const cp = w.ball.catchPoint && w.ball.catchPoint(1.3);
+          if (cp && cp.p && hdist(p.pos, cp.p) < 4.5 && cp.t < 1.0) html += `<div class="tag pp" style="left:${s[0]}px;top:${s[1] - 22}px"><b>${G.keyName((KB1.lob || ['KeyQ'])[0])}</b> SWAT · <b>${G.keyName((KB1.b || ['KeyK'])[0])}</b> PICK</div>`;
+        }
         if (m && p.hasBall && p.qbMode && m.play && m.play.kind === 'scrimmage') {
           for (let k = 0; k < 5; k++) {
             const r = h.receiver(m.play, k); if (!r || r.state !== 'up') continue;
