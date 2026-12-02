@@ -1076,7 +1076,7 @@ body:not(:has(#ovMenu:not([hidden]))) .tb-chip { display: none; }
 @media (max-width: 980px) { #celebPrompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); } }
 @media (prefers-reduced-motion: reduce) { #celebWheel, .cw-ring, .cw-opt svg { transition: none; } #celebPrompt, #celebPrompt::before, #celebPrompt kbd, #celebPrompt kbd::after { animation: none; } }
 @media (max-width: 600px) { #celebPrompt { font-size: 14px; padding: 9px 16px 9px 10px; gap: 10px; } #celebPrompt b { font-size: 17px; } #celebPrompt::before { width: 28px; height: 28px; background-size: 18px; } }
-.hint { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 13.5px; line-height: 1.55; max-width: min(460px, calc(100vw - 32px)); }
+.hint { position: absolute; right: max(14px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 66px); text-align: left;   /* top right, under the settings and info buttons */ background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 13.5px; line-height: 1.55; max-width: min(420px, calc(100vw - 32px)); }
 .hint .row { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 kbd { font-family: var(--f-mono); font-size: 11.5px; background: rgba(238,241,234,0.1); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--chalk); }
 .hint .lbl { color: var(--dim); }
@@ -2128,7 +2128,6 @@ body.cc-live #bug, body.cc-live #hint, body.cc-live #hurryChip { display: none !
   .battle, .meter, .tossbox { bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
   .trench { bottom: calc(env(safe-area-inset-bottom, 0px) + 160px); }
   #celebPrompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 13vh + 60px); }
-  .hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
   .evtag { top: calc(env(safe-area-inset-top, 0px) + 12px); }
 }
 </style>
