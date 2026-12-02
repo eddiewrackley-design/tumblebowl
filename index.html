@@ -5046,13 +5046,13 @@ class World {
     // base risk from the player's hands; the intended receiver of a pass has the timing on his side
     // a defender who has read the throw and is playing it (reaching, or the human pressed catch) is set up like a
     // receiver, just with worse hands; only a ball he never saw coming is the hard, fumbled kind
-    let risk = kickBall && expecting ? 0.012 + 0.06 * (1 - p.hands) : defending ? (expecting ? 0.16 + 0.4 * (1 - p.hands) : 0.45 + 0.4 * (1 - p.hands)) : expecting ? 0.02 + 0.13 * (1 - p.hands) : 0.12 + 0.35 * (1 - p.hands);
+    let risk = kickBall && expecting ? 0.012 + 0.06 * (1 - p.hands) : defending ? (expecting ? 0.05 + 0.15 * (1 - p.hands) : 0.2 + 0.25 * (1 - p.hands)) : expecting ? 0.02 + 0.13 * (1 - p.hands) : 0.12 + 0.35 * (1 - p.hands);
     // placement: in the chest/hands window is easy, a fingertip ball at full stretch is not
     const rel = dist / H;
-    risk *= 1 + (kickBall ? 3.5 : expecting && !defending ? 5 : 7) * Math.pow(Math.max(0, rel - 0.5), 1.4);   // a returner settles under a kick and cradles it   // hands reach ~0.5 H from the chest without stretching
+    risk *= 1 + (kickBall ? 3.5 : expecting ? 5 : 7) * Math.pow(Math.max(0, rel - 0.5), 1.4);   // a returner settles under a kick and cradles it   // hands reach ~0.5 H from the chest without stretching
     // closing speed of the ball on the hands (a bullet into a crossing receiver)
     risk *= 1 + Math.max(0, rs - 19) / 12;   // only a real fastball is hard to hold (an ordinary bullet isn't)
-    if (defending && b.tipped) risk *= 1.6;   // a ball already batted around: hard to pull in cleanly
+    if (defending && b.tipped) risk *= 1.2;   // a ball already batted around: hard to pull in cleanly
     // attention: an over-the-shoulder ball is fine for a receiver tracking it; a ball he isn't looking for is not
     risk *= expecting ? (facing < -0.2 ? (p.overShoulder ? 1.08 : 1.25) : 1) : (facing < 0 ? 2.2 : 1.3);   // tracking it over his shoulder (running straight, head turned) is a skill, barely harder
     // contest: an opponent at the catch point, worse if he's playing the ball
@@ -5063,7 +5063,9 @@ class World {
     }
     if (!contested && expecting && !defending && !kickBall) risk *= 0.6;   // wide open and looking it in: he catches it
     if (contested) {
-      risk *= (contested.is('swat') || contested.is('reach') || contested.is('catch') ? 3.2 : 2.0) * (1.3 - 0.3 * clamp(cd / 1.3, 0, 1));
+      // a defender who beat the receiver to the ball only has to hold on (the receiver's hands in there make it a little harder)
+      if (defending) risk *= (contested.is('reach') || contested.is('catch') ? 1.5 : 1.2);
+      else risk *= (contested.is('swat') || contested.is('reach') || contested.is('catch') ? 3.2 : 2.0) * (1.3 - 0.3 * clamp(cd / 1.3, 0, 1));
       if (!defending) risk *= (starOf(p, 'contested') || 1) * (starOf(contested, 'pbu') || 1);   // a star receiver wins these; a star corner breaks more of them up
     }
     if (defending) risk *= starOf(p, 'intRisk') || 1;   // a star corner holds on to more picks
@@ -7580,7 +7582,9 @@ const AI = {
       // in front of the receiver (closer to the thrower) → play the ball for a pick; else swat
       const rec = target;
       const inFront = rec ? hdist(p.pos, play.qb ? play.qb.pos : b.pos) < hdist(rec.pos, play.qb ? play.qb.pos : b.pos) - 0.4 : true;
-      p.swatIntent = !inFront || chance(0.35);
+      // in front of him with eyes on it: he goes for the pick (only now and then does he just knock it away);
+      // trailing, he mostly plays through the receiver's hands
+      p.swatIntent = inFront ? chance(0.12) : chance(0.6);
       if (dist < 3 && cp.t < 0.5) p.startAct('reach', 0.45, {});
       if (p.y === 0 && chance(0.5) && p.leapNeed(b)) p.jump(1);
     } else if (target) this.pursue(p, w, play, target, dt, true);
