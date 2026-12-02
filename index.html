@@ -3182,6 +3182,10 @@ class Player {
     for (let i = 0; i < NJ; i++) lift = Math.max(lift, JRAD[i] - this.joints[i].y);
     if (lift > 0) for (let i = 0; i < NJ; i++) { this.joints[i].y += lift; this.prev[i].y += lift; }
     this.vy = 0; this.y = 0;
+    // the momentum he goes down with (what a good landing carries into a slide)
+    this.fallV = (this.fallV || new V3()).set(v.x + impulse.x * 0.3, 0, v.z + impulse.z * 0.3);
+    if (this.fallV.length() > 9) this.fallV.setLength(9);
+    this.slideV = null;
     Bus.emit('fall', { p: this, reason, impulse: impulse.length() });
   }
   ragStep(dt) {
@@ -3228,6 +3232,38 @@ class Player {
             const v = Math.hypot(p.x - q.x, p.z - q.z) / dt, vy = Math.max(0, (q.y - p.y) / dt);
             Bus.emit('groundHit', { p: this, pos: p.clone(), speed: v + vy, diving: this.diving });
           }
+        }
+      }
+    }
+    /* the slide: a man who comes down flat and lengthwise along the way he was going (chest or back first,
+       head-first or feet-first) carries his momentum along the grass instead of digging in. Landing crossways,
+       folded up or on end, he stops where he lands. A steady drag slows it (a wet field is slicker), so a fast man
+       goes a couple of yards and a slow one hardly at all. The whole body moves together, so the pose is kept. */
+    if (this.fallV && this.groundedT >= 0 && this.fallT < 2.5) {
+      const pl = jts[J.PEL], nk = jts[J.NECK], hd = jts[J.HEAD];
+      const tx = nk.x - pl.x, ty = nk.y - pl.y, tz = nk.z - pl.z, tl = Math.hypot(tx, ty, tz) || 1, th = Math.hypot(tx, tz) || 1e-6;
+      const ss = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+      const flat = ss(1 - Math.abs(ty) / tl, 0.45, 0.8) * (Math.max(pl.y, nk.y, hd.y) < 0.6 ? 1 : 0);
+      if (!this.slideV) {
+        const fv = this.fallV, sp = fv.length();
+        const along = sp > 0.01 ? Math.abs(tx * fv.x + tz * fv.z) / (th * sp) : 0;
+        // on his chest or his back (shoulders level), not on his side
+        const ls = jts[J.LS], rs = jts[J.RS], sw = Math.hypot(rs.x - ls.x, rs.y - ls.y, rs.z - ls.z) || 1;
+        const square = ss(1 - Math.abs(rs.y - ls.y) / sw, 0.45, 0.8);
+        const k = flat * square * ss(along, 0.55, 0.85) * ss(sp, 2.5, 5);
+        // decided the moment his body comes down flat: how he lands is what counts, not how he rolls after
+        if (k > 0.25) { this.slideV = fv.clone().multiplyScalar(0.55 + 0.4 * k); this.slideK = k; Bus.emit('bodySlide', { p: this, speed: this.slideV.length() }); }
+        else if (flat > 0.5 || this.fallT > 0.9) this.fallV = null;    // landed wrong: no slide
+      }
+      const S = this.slideV;
+      if (S) {
+        const sp = S.length(), decel = 6.5 / clamp(this.grip || 1, 0.55, 1.3);
+        const nsp = Math.max(0, sp - decel * dt);
+        if (nsp <= 0.05 || flat < 0.2) { this.slideV = null; this.fallV = null; this.slideK = 0; }
+        else {
+          S.multiplyScalar(nsp / sp);
+          const dx = S.x * dt * flat, dz = S.z * dt * flat;
+          for (let i = 0; i < NJ; i++) { jts[i].x += dx; jts[i].z += dz; prev[i].x += dx; prev[i].z += dz; }
         }
       }
     }
