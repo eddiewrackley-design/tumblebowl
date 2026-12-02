@@ -3699,6 +3699,13 @@ class Player {
       else if (fx.arms === 'wave') { const q = this.showboat ? Math.sin(this.showboat.t * 9) : 0; L.copy(jt[J.LS]).addScaledVector(UP, 0.5).addScaledVector(r, -0.14 + 0.14 * q).addScaledVector(f, 0.06); }
       else if (fx.arms === 'fight') { L.copy(chest).addScaledVector(f, 0.42).addScaledVector(r, -0.18); }
       else if (fx.arms === 'ready') { L.copy(chest).addScaledVector(f, 0.36).addScaledVector(r, -0.24).addScaledVector(UP, -0.12); R.copy(chest).addScaledVector(f, 0.36).addScaledVector(r, 0.24).addScaledVector(UP, -0.12); }
+      // frustration on the sideline: hands on the helmet, arms out (what was that?), the angry point and yell, the
+      // call-over (come here!), something slammed down
+      else if (fx.arms === 'headhands') { const hd = jt[J.HEAD]; L.copy(hd).addScaledVector(UP, 0.07 * H).addScaledVector(r, -0.07 * H).addScaledVector(f, 0.01 * H); R.copy(hd).addScaledVector(UP, 0.07 * H).addScaledVector(r, 0.07 * H).addScaledVector(f, 0.01 * H); }
+      else if (fx.arms === 'spread') { const q = Math.sin((this._ps ? this._ps.idle : 0) * 3) * 0.03; L.copy(jt[J.LS]).addScaledVector(r, -(0.34 + q) * H).addScaledVector(UP, -0.14 * H).addScaledVector(f, 0.2 * H); R.copy(jt[J.RS]).addScaledVector(r, (0.34 + q) * H).addScaledVector(UP, -0.14 * H).addScaledVector(f, 0.2 * H); }
+      else if (fx.arms === 'yell') { const q = Math.sin((this._ps ? this._ps.idle : 0) * 9); R.copy(jt[J.RS]).addScaledVector(f, (0.46 + 0.05 * q) * H).addScaledVector(UP, (0.06 + 0.04 * q) * H).addScaledVector(r, -0.04 * H); L.copy(jt[J.PEL]).addScaledVector(r, -0.21 * H).addScaledVector(UP, 0.12 * H); }
+      else if (fx.arms === 'beckon') { const q = Math.sin((this._ps ? this._ps.idle : 0) * 7); R.copy(jt[J.RS]).addScaledVector(f, (0.3 + 0.16 * q) * H).addScaledVector(UP, (0.16 + 0.05 * q) * H).addScaledVector(r, 0.04 * H); L.copy(jt[J.PEL]).addScaledVector(r, -0.21 * H).addScaledVector(UP, 0.12 * H); }
+      else if (fx.arms === 'slam') { const q = Math.max(0, Math.sin((this._ps ? this._ps.idle : 0) * 4)); R.copy(jt[J.RS]).addScaledVector(f, 0.22 * H).addScaledVector(UP, (-0.32 + 0.5 * q) * H).addScaledVector(r, 0.08 * H); L.copy(jt[J.PEL]).addScaledVector(r, -0.21 * H).addScaledVector(UP, 0.12 * H); }
       // on the sideline: hands on hips, arms folded, sitting with hands on the knees or in the lap, cheering, clapping
       else if (fx.arms === 'hips') { L.copy(jt[J.PEL]).addScaledVector(r, -0.21 * H).addScaledVector(UP, 0.12 * H).addScaledVector(f, 0.01); R.copy(jt[J.PEL]).addScaledVector(r, 0.21 * H).addScaledVector(UP, 0.12 * H).addScaledVector(f, 0.01); }
       else if (fx.arms === 'cross') { L.copy(chest).addScaledVector(f, 0.17 * H).addScaledVector(r, 0.11 * H).addScaledVector(UP, -0.05 * H); R.copy(chest).addScaledVector(f, 0.2 * H).addScaledVector(r, -0.11 * H).addScaledVector(UP, -0.03 * H); }
@@ -6667,6 +6674,111 @@ const DefPre = {
     const homeD = m.pulse && m.pulse.active && m.pulse.active() && play.def !== m.pulse.away;
     if (homeD && third) for (const d of DL.slice(0, 2)) if (chance(0.5)) P.moves.push({ p: d, kind: 'hype', at: rand(0.05, 0.4), dur: 1.1, to: at(d, 0, 0), sp: 0.5 });
     return P;
+  },
+};
+
+/* ---------------- the sidelines after a big play ----------------
+   The team that made it erupts; the other sideline is never happy about it. Their players stand with hands on
+   hips, hands on their helmets, arms out (what was that?), heads down; some turn away. The head coach's reaction
+   depends on what happened: a pick or a fumble, a man beaten for a big play or a touchdown, a sack he let through,
+   a stop on fourth down. Sometimes he waves the man who blew it off the field (come here!), the player jogs over
+   with his head down, and the coach lights him up at the sideline. A team getting blown out just looks resigned. */
+const SideMood = {
+  S: null, q: [], call: null,
+  attach(S) {
+    this.S = S; S.mad = [0, 0];
+    Bus.on('score', (d) => { if (!d || d.team == null) return; if (d.pts === 1 || d.pts === 2 && !d.safety && !d.int) { S.cheer[d.team] = Math.max(S.cheer[d.team], 1.6); return; } this.swing(d.team, d.safety ? 'safety' : d.pts === 3 ? 'fg' : 'td', d); });
+    Bus.on('catch', (d) => { if (d && d.how === 'int') this.swing(d.p.team, 'int', d); });
+    Bus.on('tackle', (d) => { if (d && d.sack && d.by) this.swing(d.by.team, 'sack', d); });
+    Bus.on('downsStop', (d) => { if (d && d.team != null) this.swing(d.team, 'stop', d); });
+    Bus.on('kickBlocked', (d) => { if (d && d.team != null) this.swing(d.team, 'block', d); });
+    Bus.on('fumble', (d) => { const p = d && (d.p || d.c); if (p) this.lastFum = { p, t: performance.now() }; });
+    Bus.on('recover', (d) => { const p = d && (d.p || d.by); const m = Game.match; if (p && m && m.play && m.play.off != null && p.team !== m.play.off && m.play.kind === 'scrimmage') this.swing(p.team, 'fum', d); });
+    Bus.on('whistle', () => {
+      const m = Game.match, pl = m && m.play, w = Game.world; if (!pl || pl.kind !== 'scrimmage' || pl.td || pl.turnover || pl.incomplete || !w) return;
+      const c = w.carrier && w.carrier(); if (!c || c.team !== pl.off) return;
+      const gain = (c.pos.x - pl.losX) * pl.dir / YD;
+      if (gain >= 20) this.swing(pl.off, 'gain', { c, gain });
+    });
+  },
+  swing(team, kind, d) {
+    const S = this.S, m = Game.match; if (!S || !m || Game.attract || (m.o && m.o.park)) return;
+    const L = 1 - team;
+    S.cheer[team] = Math.max(S.cheer[team], kind === 'td' ? 3.2 : kind === 'int' || kind === 'block' || kind === 'fum' ? 2.6 : 1.8);
+    S.cheer[L] = 0; S.mad[L] = Math.max(S.mad[L], 4.5);
+    const lead = (m.score[L] || 0) - (m.score[team] || 0), resigned = lead <= -21;
+    // his players: everyone near the front reacts, a beat apart, in their own way
+    const pl = S.figs.filter(F => F.team === L && F.kind === 'player' && !F.off && !F.fall);
+    const sadP = resigned ? [['hips'], ['cross'], ['down']] : [['hips'], ['headhands', 'hips'], ['spread', 'hips'], ['down'], ['helmet', 'down'], ['hips', 'down'], ['cross'], ['knees']];
+    for (const F of pl) if (chance(0.85)) this.q.push({ at: rand(0.1, 0.9), F, seq: pick(sadP), beat: rand(0.9, 1.6), dur: rand(2.6, 4.2), shake: chance(0.25) ? 0.06 : 0, turn: chance(0.2) });
+    // the head coach
+    const C = S.figs.find(F => F.kind === 'coach' && F.head && F.team === L);
+    if (!C) return;
+    const culprit = this.culprit(m, L, kind, d);
+    const V = resigned ? [['cross'], ['hips'], ['sheet']] :
+      kind === 'int' || kind === 'fum' ? [['headhands', 'spread', 'yell'], ['throw', 'spread', 'yell'], ['yell', 'point', 'headhands']] :
+      kind === 'td' || kind === 'gain' ? [['spread', 'yell', 'point'], ['headhands', 'hips'], ['yell', 'spread', 'yell'], ['throw', 'yell']] :
+      kind === 'sack' ? [['spread', 'hips'], ['yell', 'point'], ['headhands', 'yell']] :
+      [['spread', 'hips'], ['headhands', 'hips'], ['hips', 'yell']];
+    // the call-over: the man who blew it gets waved to the sideline and hears about it
+    if (!resigned && culprit && (kind === 'int' || kind === 'fum' ? chance(0.6) : kind === 'td' || kind === 'gain' || kind === 'sack' ? chance(0.45) : chance(0.15))) { this.call = { p: culprit, C, kind, t0: null, team: L }; this.q.push({ at: 0.2, F: C, seq: pick(V), beat: 0.7, dur: 2.0, shake: 0.12 }); }
+    else this.q.push({ at: rand(0.05, 0.4), F: C, seq: pick(V), beat: rand(0.6, 0.9), dur: rand(3.2, 4.5), shake: resigned ? 0 : 0.12 });
+    if (Sfx.homeTeam && Sfx.homeTeam() === L && Sfx.groan && !resigned) Sfx.groan(0.25);
+  },
+  /* who the coach is mad at: the passer who threw the pick, the man who fumbled, the defender beaten on the big
+     play, the blocker whose man got the sack */
+  culprit(m, L, kind, d) {
+    const w = Game.world, pl = m.play; if (!w || !pl) return null;
+    const ok = (p) => p && p.team === L && !p.ghost && p.state !== 'dead';
+    if (kind === 'int') return ok(pl.qb) ? pl.qb : null;
+    if (kind === 'fum') { const c = this.lastFum && performance.now() - this.lastFum.t < 15000 ? this.lastFum.p : null; return ok(c) ? c : null; }
+    if (kind === 'sack') { const by = d && d.by, o = by && pl._ppBy && pl._ppBy.get(by); return ok(o) ? o : null; }
+    if (kind === 'td' || kind === 'gain') {
+      const c = (d && d.c) || w.carrier() || (d && d.p); if (!c) return null;
+      // the cover man or tackler nearest the play, a defensive back or linebacker
+      const cand = w.players.filter(p => ok(p) && (p.role === 'CB' || p.role === 'S' || p.role === 'LB')).sort((a, b) => hdist(a.pos, c.pos) - hdist(b.pos, c.pos));
+      return cand[0] || null;
+    }
+    return null;
+  },
+  step(dt) {
+    const S = this.S; if (!S) return;
+    for (const k of [0, 1]) S.mad[k] = Math.max(0, (S.mad[k] || 0) - dt);
+    for (const e of this.q) e.at -= dt;
+    const due = this.q.filter(e => e.at <= 0); if (due.length) this.q = this.q.filter(e => e.at > 0);
+    for (const e of due) {
+      const F = e.F; if (!F || F.fall) continue;
+      F.react = { seq: e.seq, beat: e.beat, t0: S.t, until: S.t + e.dur }; F.shake = e.shake || 0;
+      if (e.turn && !F.face0) { F.face0 = F.face.clone(); F.face.set(-F.face.x, 0, -F.face.z); setTimeout(() => { if (F.face0) { F.face.copy(F.face0); F.face0 = null; } }, e.dur * 1000); }
+    }
+    // the call-over, once the ball is dead
+    const c = this.call, m = Game.match;
+    if (c && m) {
+      if (m.phase !== 'dead' && c.t0 == null) { if (!m.play || !m.play.live) { /* waiting for the whistle */ } return; }
+      if (m.phase !== 'dead') { this.endCall(); return; }
+      const p = c.p, C = c.C;
+      if (c.t0 == null) {
+        if (!p || p.ghost || p.state !== 'up' || (p.act && p.act.data && p.act.data.scuf)) { this.call = null; return; }
+        c.t0 = S.t;
+        const s = C.s || (C.hz > 0 ? 1 : -1);
+        c.spot = new V3(clamp(C.hx, p.pos.x - 6, p.pos.x + 6), 0, s * (HALF_W - 0.9));
+        p.startAct('celeb', 6.5, { scuf: true, anim: 'calloff', spot: c.spot, coach: C });
+        p.celebCtl = (pp, d2) => CelebAnim.drive(pp, d2);
+        if (typeof Scuffle !== 'undefined' && !Scuffle.list.includes(p)) Scuffle.list.push(p);   // holds the whistle for it, like a scuffle
+        // the coach: waves him over, then lets him have it when he gets there
+        C.react = { seq: ['beckon', 'beckon', 'beckon', 'yell'], beat: 0.8, t0: S.t, until: S.t + 2.6 }; C.shake = 0.08;
+      }
+      const t = S.t - c.t0, arrived = p && hdist(p.pos, c.spot) < 1.6;
+      if (arrived && !c.yell) { c.yell = S.t; C.react = { seq: ['yell', 'point', 'yell', 'spread', 'yell', 'point'], beat: 0.55, t0: S.t, until: S.t + 3.2 }; C.shake = 0.14; }
+      // the coach steps up to the sideline to meet him
+      const s = C.s || (C.hz > 0 ? 1 : -1), want = clamp(c.spot.x - C.hx, -9, 9);
+      C.ox += clamp(want - C.ox, -dt * 3.2, dt * 3.2); C.oz += (-s * 2.2 - C.oz) * Math.min(1, dt * 3);
+      if (t > 9 || (c.yell && S.t - c.yell > 3.3)) this.endCall();
+    }
+  },
+  endCall() {
+    const c = this.call; this.call = null; if (!c) return;
+    const p = c.p; if (p && p.is && p.is('celeb') && p.act.data && p.act.data.anim === 'calloff') { p.act = null; p.celebCtl = null; p.faceDir = null; p.mouthOpen = 0; p.anger = 0; }
   },
 };
 
@@ -12877,6 +12989,12 @@ const Scuffle = {
   /* where his body goes and which way he faces (CelebAnim.drive hands these to us) */
   drive(p, a, d, t) {
     const foe = d.foe, A = d.anim;
+    if (A === 'calloff') {
+      const sp = d.spot, dx = sp.x - p.pos.x, dz = sp.z - p.pos.z, dl = Math.hypot(dx, dz);
+      if (dl > 1.2) { const v = Math.min(dl > 8 ? 4.2 : 3, dl * 1.5); p.desired.set(dx / dl * v, 0, dz / dl * v); p.sprint = false; p.faceDir = null; }
+      else { p.desired.set(0, 0, 0); const C = d.coach; if (C) p.faceDir = _a_side.set(C.hx + C.ox - p.pos.x, 0, C.hz + C.oz - p.pos.z).normalize().clone(); }
+      return true;
+    }
     if (A === 'restrain') {
       const M = d.mate; if (!M) return true;
       const awayM = _a_side.subVectors(M.pos, d.foe.pos).setY(0); const L0 = awayM.length() || 1; awayM.multiplyScalar(1 / L0);
@@ -12936,6 +13054,7 @@ const Scuffle = {
   },
   body(p, a, fx, s) {
     const d = a.data, t = a.t, A = d.anim;
+    if (A === 'calloff') { fx.nod = s(0.16); fx.leanF = s(0.04); fx.twist = s(0.03 * Math.sin(t * 2)); p.anger = 0.3; p.mouthOpen = 0; return; }
     if (A === 'brawl') {
       const pre = t < d.pullAt, sl = this.slapK(d, t);
       const rock = d.rockT != null && t - d.rockT < 0.5 ? Math.sin(clamp((t - d.rockT) / 0.5, 0, 1) * Math.PI) : 0;
@@ -12975,6 +13094,7 @@ const Scuffle = {
   arms(p, a, c, TL, TR, arm, hip) {
     const d = a.data, t = a.t, A = d.anim, { jt, f, r, chest, H } = c;
     const foe = d.foe;
+    if (A === 'calloff') { hip(false, TL); hip(true, TR); return true; }   // hands on his hips, taking it
     if (A === 'jaw') {
       const t0 = t - (d.delay || 0);
       if (t0 < 0) { hip(false, TL); hip(true, TR); return true; }
@@ -14894,9 +15014,7 @@ Object.assign(Gfx, {
     S.downBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.3), new THREE.MeshStandardMaterial({ map: S.downTex, roughness: 0.6 }));
     S.downBox.castShadow = true; this.scene.add(S.downBox);
     this.drawDown(1);
-    Bus.on('score', (d) => { if (d && d.team != null) S.cheer[d.team] = 3.2; });
-    Bus.on('catch', (d) => { if (d && d.how === 'int') S.cheer[d.p.team] = 2.2; });
-    Bus.on('tackle', (d) => { if (d && d.sack && d.by) S.cheer[d.by.team] = 1.6; });
+    SideMood.attach(S);
   },
   /* the TV cameraman: runs out to his spot in front of an end zone group celebration, films it (the game
      camera switches to his shot, see Cam), then walks back to the end line */
@@ -15042,6 +15160,7 @@ Object.assign(Gfx, {
     const S = this.side; if (!S) return;
     S.t += dt;
     for (const k of [0, 1]) S.cheer[k] = Math.max(0, S.cheer[k] - dt);
+    SideMood.step(dt);
     this.chainCrew(dt);
     this.stepRefs(dt);
     this.stepCoin();
@@ -15093,7 +15212,7 @@ Object.assign(Gfx, {
       if (px || pz) { F.ox += px * dt * 2.4; F.oz += pz * dt * 2.4; }
       else if (!crowded && !F.fall) { const k = Math.min(1, dt * 0.8); F.ox -= F.ox * k; F.oz -= F.oz * k; }
       F.ox = clamp(F.ox, -3, 3); F.oz = clamp(F.oz, -2.2, 2.2);
-      const want = F.team >= 0 && S.cheer[F.team] > 0 && F.kind !== 'crew' ? 1 : 0;
+      const want = F.team >= 0 && S.cheer[F.team] > 0 && !(S.mad && S.mad[F.team] > 0) && F.kind !== 'crew' ? 1 : 0;   // a sideline that just got burned never cheers
       F.cheer += (want - F.cheer) * Math.min(1, dt * (want ? 5 : 2));
       if (F.real && SideReal.pose(F, dt, S)) continue;
       this.figure(F, cnt);
@@ -18005,7 +18124,23 @@ const SideReal = {
     if (F.kind === 'ref') p.vel.set(F.vx || 0, 0, F.vz || 0); else p.vel.set(0, 0, 0);   // an official runs with the play
     const fx = p.fx;
     fx.sitBack = 0; fx.leanS = 0; fx.leanF = 0; fx.crouch = 0; fx.twist = 0; fx.cadence = 1; fx.amp = 1; fx.arms = null; fx.plant = null; fx.hop = 0; fx.nod = 0; fx.look = 0;
-    const cheer = F.react && S.t < F.react.until ? 1 : F.cheer;
+    // a scripted reaction (the broadcast cutaways, the sideline's mood after a big play): the frustrated ones are
+    // shown as frustration (hands on the helmet, arms out, head down, the coach yelling), only the happy ones cheer
+    const RX = F.react && S.t < F.react.until ? F.react.seq[Math.max(0, Math.floor((S.t - F.react.t0) / F.react.beat)) % F.react.seq.length] : null;
+    const HAPPY = { clap: 1, pump: 1, fists: 1, td: 1, up: 1, cheer: 1, hv: 1, lv: 1, jump: 1, punch: 1, shake: 1, hop: 1, kick: 1, circle: 1, clasp: 1, t: 1 };
+    const SAD = { hips: 'hips', cross: 'cross', sheet: 'cross', headhands: 'headhands', helmet: 'headhands', spread: 'spread', yell: 'yell', point: 'yell', beckon: 'beckon', throw: 'slam', down: null, knees: 'knees' };
+    const cheer = RX ? (HAPPY[RX] ? 1 : 0) : F.cheer;
+    if (RX && !HAPPY[RX] && F.pose !== 'sit') {
+      fx.arms = SAD[RX] !== undefined ? SAD[RX] : null;
+      fx.nod = RX === 'down' || RX === 'helmet' || RX === 'hips' || RX === 'knees' ? 0.16 : RX === 'headhands' ? -0.06 : 0.02;
+      fx.leanF = RX === 'yell' || RX === 'point' || RX === 'beckon' ? 0.1 : RX === 'down' ? 0.08 : 0.02;
+      if (RX === 'knees') { fx.crouch = 0.55; fx.leanF = 0.3; }
+      fx.twist = (F.shake || 0) * Math.sin(t * 13);
+      p.mouthOpen = RX === 'yell' || RX === 'point' || RX === 'beckon' || RX === 'throw' ? 0.45 + 0.5 * Math.abs(Math.sin(t * 9 + F.seed * 4)) : 0; p.anger = RX === 'down' || RX === 'helmet' ? 0.4 : 1;
+      p.computePose(w ? w.ball : null, dt);
+      if (F.fall) { const T = Gfx.fallTilt(F), q = F.tq, P0 = p.pos; if (T) for (const j of p.joints) { j.sub(P0).applyQuaternion(q).add(P0); j.y = Math.max(0.05, j.y + T * 0.12); } }
+      return true;
+    }
     if (F.pose === 'sit') {
       fx.crouch = 1.15; fx.sitBack = 0.35; fx.leanF = 0.1 + 0.08 * Math.sin(t * 0.4); fx.nod = 0.03;
       fx.arms = cheer > 0.4 ? 'clap' : F.arms === 'lap' ? 'lap' : 'knees';
